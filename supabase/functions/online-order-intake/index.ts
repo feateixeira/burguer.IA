@@ -1,6 +1,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
+import { isSitePricedOrder, priceSiteOrder, type SiteCatalog } from './site-pricing.ts';
 
 /** Origens permitidas (site pode ser apex ou www — ambos precisam funcionar). */
 const ALLOWED_CORS_ORIGINS = [
@@ -611,6 +612,52 @@ serve(async (req) => {
       throw new Error('Order não encontrado no body');
     }
 
+    // Gestor do Site: pedido com ids do cardápio → confere no banco e recalcula
+    // o preço. Pedido no formato antigo (sem site_item_id) segue como antes.
+    let sitePricing: { subtotal: number; delivery_fee: number } | null = null;
+    {
+      const incoming = extractIncomingOrderItems(order as Record<string, unknown>);
+      if (isSitePricedOrder(incoming)) {
+        const { data: estRow } = await supabase
+          .from('establishments')
+          .select('site_unit_slug')
+          .eq('id', establishment.id)
+          .maybeSingle();
+        const { data: catalog, error: catalogError } = estRow?.site_unit_slug
+          ? await supabase.rpc('get_site_catalog', { p_unit_slug: estRow.site_unit_slug })
+          : { data: null, error: null };
+
+        if (catalogError || !catalog) {
+          console.error('get_site_catalog falhou para', establishment.id, catalogError);
+          return new Response(JSON.stringify({
+            ok: false,
+            error: 'Sistema de pedidos temporariamente indisponível. Você pode enviar pelo WhatsApp da unidade.',
+          }), {
+            status: 503,
+            headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' },
+          });
+        }
+
+        const orderType = String(order.meta?.orderType ?? order.order_type ?? order.delivery_type ?? '');
+        const result = priceSiteOrder(catalog as SiteCatalog, incoming as never[], order.totals ?? {}, orderType);
+        if (!result.ok) {
+          console.warn('Pedido do site recusado na conferência:', result.error);
+          return new Response(JSON.stringify({ ok: false, error: result.error, code: 'site_catalog_mismatch' }), {
+            status: 409,
+            headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' },
+          });
+        }
+
+        // Preço e produto do PDV passam a vir do banco, não do navegador.
+        for (const p of result.items) {
+          const raw = incoming[p.index] as Record<string, unknown>;
+          raw.unit_price = p.unit_price;
+          raw.product_id = p.product_id;
+        }
+        sitePricing = { subtotal: result.subtotal, delivery_fee: result.delivery_fee };
+      }
+    }
+
     // Extract category quantities from order (burger, side, drink)
     // These come from the external website
     
@@ -674,9 +721,9 @@ serve(async (req) => {
     }
 
     // Calculate totals (garantir número válido — payload às vezes manda string)
-    const subtotal = Number(order.totals?.subtotal ?? 0) || 0;
-    let deliveryFee = Number(order.totals?.delivery_fee ?? 0) || 0;
-    const discountAmount = Number(order.totals?.discount ?? 0) || 0;
+    const subtotal = sitePricing ? sitePricing.subtotal : (Number(order.totals?.subtotal ?? 0) || 0);
+    let deliveryFee = sitePricing ? sitePricing.delivery_fee : (Number(order.totals?.delivery_fee ?? 0) || 0);
+    const discountAmount = sitePricing ? 0 : (Number(order.totals?.discount ?? 0) || 0);
     
     // Verificar se há promoção de frete grátis ativa (apenas para pedidos de entrega)
     let freeDeliveryPromotionId: string | null = null;
@@ -701,7 +748,7 @@ serve(async (req) => {
     }
     
     let totalAmount = subtotal + deliveryFee - discountAmount;
-    if (order.totals?.final_total !== undefined && order.totals?.final_total !== null) {
+    if (!sitePricing && order.totals?.final_total !== undefined && order.totals?.final_total !== null) {
       const n = Number(order.totals.final_total);
       if (!Number.isNaN(n)) totalAmount = n;
     }

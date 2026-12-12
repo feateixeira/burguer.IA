@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -17,44 +17,33 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { 
-  Search, 
-  Edit, 
-  Trash2, 
-  Eye, 
+import {
+  Search,
+  Edit,
+  Trash2,
+  Eye,
   Package,
   Clock,
   DollarSign,
-  Phone,
-  MapPin,
   Printer,
   XCircle,
   CheckCircle,
   CheckCircle2,
-  ArrowRight,
   Truck,
-  MessageCircle,
   SquarePen,
   Monitor,
   Calendar,
   CreditCard,
   AlertCircle,
   MoreVertical,
-  CheckCircle2 as CheckCircleIcon
+  CheckCircle2 as CheckCircleIcon,
 } from "lucide-react";
 import Sidebar from "@/components/Sidebar";
-import { printReceipt, printNonFiscalReceipt, type NonFiscalReceiptData } from "@/utils/receiptPrinter";
-import { printReceiptNaBrasa } from "@/utils/receiptPrinterNaBrasa";
-import {
-  isReceiptDrinkItemName,
-  sanitizeReceiptNotesForItem,
-  stripRedundantOpcaoFromNotes,
-} from "@/utils/receiptItemNotes";
+import { printNonFiscalReceipt, type NonFiscalReceiptData } from "@/utils/receiptPrinter";
 import { resolveOrderItemDisplayName } from "@/utils/orderItemDisplay";
 import { useSidebarWidth } from "@/hooks/useSidebarWidth";
 import { useCashSession } from "@/hooks/useCashSession";
 import { phoneMask } from "@/utils/phoneNormalizer";
-import { buildWhatsLink, shouldShowWhatsButton } from "@/utils/whatsappLink";
 import {
   Dialog,
   DialogContent,
@@ -75,10 +64,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
-  Tooltip,
-  TooltipContent,
   TooltipProvider,
-  TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
@@ -90,7 +76,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ChangePaymentMethodModal } from "@/components/orders/ChangePaymentMethodModal";
 import {
-  getPaymentMethodLabel,
   getPaymentMethodSiteConfirmLabel,
   isCardPaymentMethod,
   isPaymentMethodToConfirm,
@@ -116,154 +101,17 @@ import {
 import { isDeliveryOrder } from "@/utils/deliveryOrder";
 import type { OrderDuplicateCandidate } from "@/utils/orderDuplicateDetection";
 import { isFromNaBrasaSite as orderIsFromNaBrasaSite, isNaBrasaName, isSystemAdmin } from "@/lib/tenant";
-import { sendWhatsApp } from "@/lib/whatsapp";
+import { OrderMessageButton } from "@/features/orders/messages/OrderMessageButton";
+import { sendTemplateMessage, useMessageTemplates, useOrderMessageSummary } from "@/features/orders/messages/api";
+import { printOrderReceipt, type ReceiptEstablishment } from "@/features/orders/printOrderReceipt";
+import { formatCurrencyBR } from "@/features/orders/receiptText";
+import type { Order } from "@/features/orders/types";
+import { OrderSummary } from "@/features/orders/OrderSummary";
+import { OrderDetailsContent } from "@/features/orders/OrderDetailsContent";
 
-// Função para formatar valores monetários no padrão brasileiro
-const formatCurrencyBR = (value: number): string => {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
-};
-
-/** Remove forma de pagamento colada no fim do endereço (texto vindo do site / notas). */
-function cleanAddressForReceipt(addr: string): string {
-  return addr
-    .replace(/,?\s*Forma\s+de\s+pagamento\s*:.*$/i, "")
-    .replace(/\s*-\s*Forma\s+de\s+pagamento\s*:.*$/i, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function normalizeReceiptCompare(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9áàâãéêíóôõúç]/g, "");
-}
-
-/**
- * Nome limpo para o cupom: não repetir endereço nem "Forma de pagamento" na linha do cliente.
- */
-function receiptCustomerNameOnly(rawName: string | undefined, extractedAddress?: string): string {
-  if (!rawName?.trim()) return "";
-  let s = rawName.replace(/\s+/g, " ").trim();
-  s = cleanAddressForReceipt(s);
-
-  if (extractedAddress) {
-    const addrClean = cleanAddressForReceipt(extractedAddress);
-    if (addrClean.length >= 4) {
-      const a = normalizeReceiptCompare(addrClean);
-      const dashIdx = s.search(/\s+-\s+/);
-      if (dashIdx > 0) {
-        const head = s.slice(0, dashIdx).trim();
-        let tail = s.slice(dashIdx).replace(/^\s+-\s+/, "").trim();
-        tail = cleanAddressForReceipt(tail);
-        const t = normalizeReceiptCompare(tail);
-        if (t.length >= 8 && a.length >= 8) {
-          const prefix = 12;
-          if (
-            a.includes(t.slice(0, Math.min(prefix, t.length))) ||
-            t.includes(a.slice(0, Math.min(prefix, a.length)))
-          ) {
-            s = head;
-          }
-        }
-      }
-    }
-  }
-
-  return cleanAddressForReceipt(s);
-}
-
-/**
- * Endereço para o cupom (receiptPrinter usa customerAddress no bloco Endereço:).
- * Suporta texto após "Endereço:" em várias linhas até a próxima seção do pedido site/Na Brasa.
- */
-function extractDeliveryAddressForReceipt(
-  orderType: string | undefined,
-  notes: string | null | undefined
-): string | undefined {
-  if (!notes?.trim()) return undefined;
-  const text = notes.replace(/\*/g, "");
-  const multiline = text.match(
-    /Endereç[oa]\s*:\s*([\s\S]*?)(?=\n\s*\n|\n(?:Instruções\s+do\s+Pedido|Forma\s+de\s+entrega|Forma\s+de\s+consumo|Forma\s+de\s+pagamento|Trio\s*:|Cliente\s*:|Subtotal|Total|Taxa)|$)/i
-  );
-  if (multiline?.[1]) {
-    const addr = cleanAddressForReceipt(
-      multiline[1]
-        .trim()
-        .split(/\n+/)
-        .map((l) => cleanAddressForReceipt(l))
-        .filter(Boolean)
-        .join(", ")
-    );
-    if (addr.length >= 4) return addr;
-  }
-  const oneLine = text.match(/Endereç[oa]\s*:\s*([^\n]+)/i);
-  if (oneLine?.[1]) {
-    const addr = cleanAddressForReceipt(oneLine[1].trim());
-    if (addr.length >= 4) return addr;
-  }
-  const en = text.match(/Delivery\s+address\s*:\s*([^\n]+)/i);
-  if (en?.[1]) {
-    const addr = cleanAddressForReceipt(en[1].trim());
-    if (addr.length >= 4) return addr;
-  }
-  return undefined;
-}
-
-interface Order {
-  id: string;
-  order_number: string;
-  customer_name?: string;
-  customer_phone?: string;
-  status: string;
-  payment_status: string;
-  order_type: string;
-  delivery_type?: string;
-  total_amount: number;
-  subtotal: number;
-  discount_amount?: number;
-  tax_amount?: number;
-  delivery_fee?: number;
-  notes?: string;
-  table_number?: string;
-  payment_method?: string;
-  payment_method_2?: string;
-  payment_amount_1?: number;
-  payment_amount_2?: number;
-  created_at: string;
-  channel?: string;
-  origin?: string;
-  source_domain?: string;
-  rejection_reason?: string;
-  accepted_and_printed_at?: string;
-  delivery_boy_id?: string;
-  queued_until_next_open?: boolean;
-  release_at?: string;
-  meta?: any;
-  is_credit_sale?: boolean;
-  credit_due_date?: string;
-  credit_received_at?: string;
-  credit_interest_amount?: number;
-  credit_total_with_interest?: number;
-  order_items?: {
-    id: string;
-    quantity: number;
-    unit_price: number;
-    total_price: number;
-    notes?: string;
-    customizations?: any;
-    products: {
-      name: string;
-      categories?: {
-        name: string;
-      }
-    };
-  }[];
-}
 
 const Orders = () => {
+  const handlePrintOrder = (order: Order) => printOrderReceipt(order, establishment as ReceiptEstablishment | null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const firstLoadRef = useRef(true);
@@ -603,6 +451,9 @@ const Orders = () => {
     return filtered;
   }, [orders, activeTab, isNaBrasa, showAllDates, showPDV, showSite, showDeliveries, selectedDate, selectedPaymentMethod, searchTerm, isFromNaBrasaSite, isFromOnlineMenu, isPDVOrder]);
 
+  const { data: messageTemplates } = useMessageTemplates(establishment?.id);
+  const { data: messageSummary } = useOrderMessageSummary(useMemo(() => filteredOrders.map((o) => o.id), [filteredOrders]));
+
   const filteredOrdersTotal = useMemo(() => {
     if (!filteredOrders.length) return 0;
     return filteredOrders.reduce((sum, order) => {
@@ -826,739 +677,6 @@ const Orders = () => {
     }
   };
 
-  const removeDuplicateReceiptInfo = (text: string): string | null => {
-    if (!text) return null;
-    
-    let cleaned = text
-      .replace(/\s+/g, ' ')
-      .replace(/\n/g, ' ')
-      .replace(/\r/g, ' ')
-      .trim();
-    
-    cleaned = cleaned
-      .replace(/\*?Subtotal[:\s]*R\$\s*[\d.,\s]+/gi, '')
-      .replace(/\*?Taxa\s+de\s+entrega[:\s]*R\$\s*[\d.,\s]+/gi, '')
-      .replace(/\*?Entrega[:\s]*R\$\s*[\d.,\s]+/gi, '')
-      .replace(/\*?Taxa\s+de\s+entrega\s*R\$\s*[\d.,\s]+/gi, '')
-      .replace(/\*?Total[:\s]*R\$\s*[\d.,\s]+/gi, '')
-      .replace(/\*?TOTAL[:\s]*R\$\s*[\d.,\s]+/gi, '')
-      .replace(/\*?Forma\s+de\s+entrega[:\s]*[^\*]*Entrega[^\*]*/gi, '')
-      .replace(/\*?Forma\s+entrega[:\s]*[^\*]*Entrega[^\*]*/gi, '')
-      .replace(/\*?Entrega[:\s]*[^\*]*Entrega[^\*]*/gi, '')
-      .replace(/\*?Forma\s+de\s+entrega[:\s]*[^\*]+/gi, '')
-      .replace(/\*?Cliente[:\s]*[^\*]+/gi, '')
-      .replace(/\*?Endereço[:\s]*[^\*]+/gi, '')
-      .replace(/\*?Endereco[:\s]*[^\*]+/gi, '')
-      .replace(/\*?Forma\s+de\s+pagamento[:\s]*[^\*]+/gi, '')
-      .replace(/\*?Forma\s+pagamento[:\s]*[^\*]+/gi, '')
-      .replace(/\*?Pagamento[:\s]*[^\*]+/gi, '')
-      .replace(/\bForma\s+de\s*$/gi, '')
-      .replace(/^\s*passado\s*$/gi, '')
-      .replace(/\*+/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    
-    const duplicateKeywords = [
-      'subtotal', 'total', 'entrega', 'taxa', 'cliente', 'endereço', 'endereco',
-      'pagamento', 'forma', 'cartao', 'cartão', 'dinheiro', 'pix'
-    ];
-    
-    const words = cleaned.toLowerCase().split(/\s+/).filter(w => w.length > 2);
-    const duplicateWordCount = words.filter(w => 
-      duplicateKeywords.some(kw => w.includes(kw))
-    ).length;
-    
-    if (words.length > 0 && (duplicateWordCount / words.length) > 0.5) {
-      return null;
-    }
-    
-    if (!cleaned || cleaned.length < 2) return null;
-    
-    return cleaned;
-  };
-
-  const handlePrintOrder = async (order: Order) => {
-    let items: Array<{ name: string; quantity: number; unitPrice: number; totalPrice: number; notes?: string }> = [];
-    
-    const extractTrioInfo = (notesText: string): string | null => {
-      if (!notesText) return null;
-      const trioRegex = /Trio\s*:\s*([^\n\[\]]+?)(?:\n|$|\[|Subtotal|Total|Forma|Cliente|Endereço)/i;
-      let match = notesText.match(trioRegex);
-      
-      if (!match) {
-        const textWithoutBrackets = notesText.replace(/\[([^\]]+)\]/g, '');
-        match = textWithoutBrackets.match(/Trio\s*:\s*([^\n]+)/i);
-      }
-      
-      if (!match) {
-        const lines = notesText.split('\n');
-        for (const line of lines) {
-          const lineMatch = line.match(/Trio\s*:\s*(.+)/i);
-          if (lineMatch && lineMatch[1]) {
-            match = lineMatch;
-            break;
-          }
-        }
-      }
-      
-      if (match && match[1]) {
-        let trioText = match[1].trim();
-        trioText = trioText.replace(/\s+/g, ' ').trim();
-        trioText = trioText.replace(/[^\w\s+\-:áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ]/g, '').trim();
-        if (trioText.length > 0) {
-          return trioText;
-        }
-      }
-      return null;
-    };
-    
-    // PRIORIDADE 1: Itens do notes usando colchetes [ ]
-    if (order.notes) {
-      const parsed: Array<{ name: string; quantity: number; unitPrice: number; totalPrice: number; notes?: string }> = [];
-      const parsePrice = (raw: string) => {
-        const s = raw.trim();
-        if (s.includes(',')) {
-          return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
-        }
-        return parseFloat(s) || 0;
-      };
-      
-      const bracketRegex = /\[([^\]]+)\]/g;
-      const text = order.notes;
-      let match;
-      const originalItemTexts: Map<number, string> = new Map();
-      let itemIndex = 0;
-      
-      const itemTrios: Map<number, string> = new Map();
-      let tempMatch;
-      let tempIndex = 0;
-      const tempRegex = /\[([^\]]+)\]/g;
-      
-      while ((tempMatch = tempRegex.exec(text)) !== null) {
-        const itemText = tempMatch[1].trim();
-        if (itemText) {
-          const trioInNameMatch = itemText.match(/\+\s*Trio\s*\(([^)]+)\)/i);
-          if (trioInNameMatch && trioInNameMatch[1]) {
-            let trioText = trioInNameMatch[1].trim();
-            trioText = trioText.replace(/\s+/g, ' ').trim();
-            if (trioText.length > 0) {
-              itemTrios.set(tempIndex, trioText);
-            }
-          } else {
-            if (!itemText.toLowerCase().includes('+ trio')) {
-              const trioMatch = itemText.match(/Trio\s*:\s*([^\n\[\]]+)/i);
-              if (trioMatch && trioMatch[1]) {
-                let trioText = trioMatch[1].trim();
-                trioText = trioText.replace(/\s+/g, ' ').trim();
-                if (trioText.length > 0) {
-                  itemTrios.set(tempIndex, trioText);
-                }
-              }
-            }
-          }
-        }
-        tempIndex++;
-      }
-      
-      while ((match = bracketRegex.exec(text)) !== null) {
-        const itemText = match[1].trim();
-        
-        if (!itemText) continue;
-        originalItemTexts.set(itemIndex, itemText);
-        
-        const qtyMatch = itemText.match(/^(\d+)x\s+/i);
-        if (!qtyMatch) continue;
-        
-        const qty = parseInt(qtyMatch[1], 10) || 1;
-        if (qty <= 0 || qty > 1000) continue;
-        
-        let remainingText = itemText.replace(/^\d+x\s+/i, '').trim();
-        
-        const priceMatch = remainingText.match(/R\$\s*([\d.,]+)/i);
-        if (!priceMatch) continue;
-        
-        const total = parsePrice(priceMatch[1]);
-        if (total <= 0) continue;
-        
-        const unit = total / qty;
-        
-        remainingText = remainingText.replace(/R\$\s*[\d.,]+\s*/i, '').trim();
-        
-        const notesKeywords = ['Obs:', 'Observação:', 'Molhos:', 'Molho:'];
-        let firstNotesIndex = -1;
-        
-        for (const keyword of notesKeywords) {
-          const index = remainingText.toLowerCase().indexOf(keyword.toLowerCase());
-          if (index !== -1 && (firstNotesIndex === -1 || index < firstNotesIndex)) {
-            firstNotesIndex = index;
-          }
-        }
-        
-        let name = remainingText;
-        let notes: string | undefined = undefined;
-        
-        const originalRemainingText = remainingText;
-        const hasTrioInName = originalRemainingText.toLowerCase().includes('+ trio') || originalRemainingText.toLowerCase().includes('+trio');
-        
-        if (firstNotesIndex !== -1) {
-          name = remainingText.substring(0, firstNotesIndex).trim();
-          name = name.replace(/\s*\+\s*Trio\s*\([^)]+\)\s*/gi, '').trim();
-          name = name.replace(/\s*\+\s*Trio\s*/gi, '').trim();
-          name = name.replace(/\s*\([^)]*(trio|batata|coca|guaraná|pequena|grande|refrigerante|bebida)[^)]*\)/gi, '').trim();
-          name = name.replace(/\s*[-]?\s*Trio\s*:\s*[^\n]*/gi, '').trim();
-          
-          const notesText = remainingText.substring(firstNotesIndex).trim();
-          name = name.replace(/-\s*$/, '').trim();
-          notes = notesText.replace(/\s+/g, ' ').trim();
-          
-          notes = notes.replace(/^(Obs:\s*)+/i, 'Obs: ');
-          notes = notes.replace(/(Obs:\s*){2,}/gi, 'Obs: ');
-          
-          if (notes.match(/^Obs:\s+(Molhos?|Observação|Obs):\s*/i)) {
-            notes = notes.replace(/^Obs:\s+/i, '').trim();
-            const afterMarker = notes.replace(/^(Molhos?|Observação|Obs):\s*/i, '').trim();
-            if (!afterMarker || afterMarker.length < 1) {
-              notes = undefined;
-            }
-          }
-          
-          if (notes && notes.match(/^Obs:\s*$/i)) {
-            notes = undefined;
-          }
-          
-          if (!notes || notes.length < 2) {
-            notes = undefined;
-          }
-        } else {
-          name = remainingText.replace(/\s*\+\s*Trio\s*\([^)]+\)\s*/gi, '').trim();
-          name = name.replace(/\s*\+\s*Trio\s*/gi, '').trim();
-          name = name.replace(/\s*\([^)]*trio[^)]*\)/gi, '').trim();
-          name = name.replace(/\s*\([^)]*batata[^)]*\)/gi, '').trim();
-          name = name.replace(/\s*[-]?\s*Trio\s*:\s*[^\n]*/gi, '').trim();
-          name = name.replace(/-\s*$/, '').trim();
-        }
-        
-        if (!name || name.length < 2) continue;
-        
-        if (notes) {
-          notes = notes.replace(/^\*\s*/, '').replace(/\s*\*$/, '').trim();
-          
-          const itemNameLower = name.toLowerCase();
-          const isAccompaniment = itemNameLower.includes('batata') || 
-                                  itemNameLower.includes('frango no pote') ||
-                                  itemNameLower.includes('frango pote') ||
-                                  itemNameLower.includes('acompanhamento');
-          const isDrink = isReceiptDrinkItemName(name);
-          
-          if (isAccompaniment || isDrink) {
-            notes = stripRedundantOpcaoFromNotes(name, notes);
-            notes = notes.replace(/Molhos?\s*:\s*/gi, "").trim();
-            notes = notes.replace(/^Obs:\s*Molhos?\s*:\s*/i, "Obs: ").trim();
-            notes = notes.split("\n")
-              .map((line) => line.trim())
-              .filter(Boolean)
-              .join("\n")
-              .trim();
-          }
-          
-          notes = notes.replace(/^(Obs:\s*)+/i, 'Obs: ');
-          notes = notes.replace(/(Obs:\s*){2,}/gi, 'Obs: ');
-          
-          if (notes.match(/^Obs:\s+(Molhos?|Observação|Obs|Opção):\s*/i)) {
-            notes = notes.replace(/^Obs:\s+/i, '').trim();
-          }
-          
-          if (notes.match(/^Obs:\s*$/i) || notes.match(/^Obs:\s+(Molhos?|Observação|Obs|Opção):\s*$/i)) {
-            notes = undefined;
-          } else if (notes) {
-            notes = removeDuplicateReceiptInfo(notes) || undefined;
-            if (notes && notes.match(/^Obs:\s*$/i)) {
-              notes = undefined;
-            }
-          }
-        }
-        
-        if (notes) {
-          const notesLines = notes.split('\n');
-          const cleanedLines = notesLines.filter(line => !line.trim().toLowerCase().startsWith('trio:'));
-          notes = cleanedLines.join('\n').trim();
-          notes = notes.replace(/\n\s*\n+/g, '\n').trim();
-          if (!notes || notes.length < 2) {
-            notes = undefined;
-          }
-        }
-        
-        if (hasTrioInName) {
-          let itemTrio: string | null = null;
-          if (itemTrios.has(itemIndex)) {
-            itemTrio = itemTrios.get(itemIndex) || null;
-          } else {
-            const trioInNameMatch = originalRemainingText.match(/\+\s*Trio\s*\(([^)]+)\)/i);
-            if (trioInNameMatch && trioInNameMatch[1]) {
-              itemTrio = trioInNameMatch[1].trim();
-              itemTrio = itemTrio.replace(/\s+/g, ' ').trim();
-            }
-          }
-          
-          if (itemTrio) {
-            const notesLower = (notes || '').toLowerCase();
-            const itemTrioLower = itemTrio.toLowerCase();
-            const hasTrioAlready = notesLower.includes(`trio: ${itemTrioLower}`) || 
-                                   notesLower.includes(`trio:${itemTrioLower}`);
-            
-            if (!hasTrioAlready) {
-              const trioNote = `Trio: ${itemTrio}`;
-              if (notes) {
-                notes = `${trioNote}\n\n${notes}`;
-              } else {
-                notes = trioNote;
-              }
-            }
-          }
-        }
-        
-        parsed.push({ 
-          name, 
-          quantity: qty, 
-          unitPrice: unit, 
-          totalPrice: total, 
-          notes: sanitizeReceiptNotesForItem(name, notes) 
-        });
-        
-        itemIndex++;
-      }
-      
-      items = parsed;
-      
-      if (items.length === 0) {
-        const lines = order.notes.split('\n').map(l => l.trim()).filter(Boolean);
-        
-        for (let i = 0; i < lines.length; i++) {
-          const line = lines[i];
-          const clean = line.replace(/^\*/g,'').replace(/\*$/g,'');
-          
-          let m = clean.match(/^(\d+)x\s+(.+?)\s*-\s*R\$\s*([\d,.]+)\s*(.*)$/i);
-          if (!m) {
-            m = clean.match(/^(\d+)x\s+(.+?)\s+R\$\s*([\d,.]+)\s*(.*)$/i);
-          }
-          
-          if (m) {
-            const qty = parseInt(m[1], 10) || 1;
-            if (qty <= 0 || qty > 1000) continue;
-            
-            let name = m[2].replace(/\*/g,'').trim();
-            name = name.replace(/\s*(Sem molho|Molhos?:.*|Obs:.*)$/i, '').trim();
-            
-            if (!name || name.length < 2) continue;
-            
-            const total = parsePrice(m[3]);
-            if (total <= 0) continue;
-            
-            const unit = total / qty;
-            let notes = (m[4] || '').trim();
-            
-            if (notes) {
-              notes = notes.replace(/^(Obs:\s*)+/i, 'Obs: ');
-              notes = notes.replace(/(Obs:\s*){2,}/gi, 'Obs: ');
-              if (notes.match(/^Obs:\s*$/i)) {
-                notes = undefined;
-              } else {
-                notes = removeDuplicateReceiptInfo(notes) || undefined;
-              }
-            }
-            
-            parsed.push({ 
-              name, 
-              quantity: qty, 
-              unitPrice: unit, 
-              totalPrice: total, 
-              notes: notes || undefined 
-            });
-          }
-        }
-        
-        if (parsed.length > 0) {
-          items = parsed;
-        }
-      }
-    }
-    
-    // Pedidos atualizados via .select() sem join costumam vir sem order_items — buscar para o cupom
-    let orderItemsForPrint = order.order_items;
-    if ((!orderItemsForPrint || orderItemsForPrint.length === 0) && order.id) {
-      const { data: fetchedItems } = await supabase
-        .from("order_items")
-        .select(`
-          *,
-          products (name, categories(name))
-        `)
-        .eq("order_id", order.id);
-
-      if (fetchedItems && fetchedItems.length > 0) {
-        orderItemsForPrint = fetchedItems as Order["order_items"];
-      }
-    }
-
-    // PRIORIDADE 2: Itens do banco de dados (order_items)
-    if (items.length === 0 && orderItemsForPrint && orderItemsForPrint.length > 0) {
-      const trioInfo = extractTrioInfo(order.notes || '');
-      
-      items = (orderItemsForPrint || []).flatMap(item => {
-        const itemName = resolveOrderItemDisplayName(item);
-        const itemNameLower = itemName.toLowerCase();
-        
-        const isAccompaniment = itemNameLower.includes('batata') || 
-                               itemNameLower.includes('frango no pote') ||
-                               itemNameLower.includes('frango pote') ||
-                               itemNameLower.includes('acompanhamento') ||
-                               itemNameLower.includes('cebolas empanadas') ||
-                               itemNameLower.includes('mini chickens') ||
-                               itemNameLower.includes('fritas');
-        const hasTrioInName = itemNameLower.includes('+ trio') || itemNameLower.includes('+trio');
-        
-        const cleanName = hasTrioInName 
-          ? itemName.replace(/\s*\+\s*Trio\s*/gi, '').trim()
-          : itemName;
-        
-        let finalNotes = item.notes ? removeDuplicateReceiptInfo(item.notes) || undefined : undefined;
-
-        // Adicionar hífen para Molhos para melhor visibilidade
-        if (finalNotes && finalNotes.includes('Molhos:')) {
-          finalNotes = finalNotes.replace('Molhos:', '-Molhos:');
-        }
-
-        // Extrair e garantir linha de Trio/Bebida para impressão (itens transformados em trio ou combo Na Brasa)
-        let trioLineForItem: string | null = null;
-        if (finalNotes) {
-          const bebidaMatch = finalNotes.match(/(?:Combo\s*-\s*)?Bebida\s*:\s*([^\n|]+)/i);
-          if (bebidaMatch && bebidaMatch[1]) {
-            trioLineForItem = `- Trio: ${bebidaMatch[1].trim()}`;
-            finalNotes = finalNotes.replace(/(?:Combo\s*-\s*)?Bebida\s*:\s*[^\n|]+/i, '').trim().replace(/\n\s*\n+/g, '\n').trim();
-          } else {
-            const trioMatch = finalNotes.match(/Trio\s*:\s*([^\n\[\]]+)/i);
-            if (trioMatch && trioMatch[1]) {
-              trioLineForItem = `- Trio: ${trioMatch[1].trim()}`;
-              finalNotes = finalNotes.replace(/Trio\s*:\s*[^\n\[\]]+/i, '').trim().replace(/\n\s*\n+/g, '\n').trim();
-            }
-          }
-        }
-        if (!trioLineForItem && hasTrioInName && trioInfo) {
-          trioLineForItem = `- Trio: ${trioInfo}`;
-        }
-        
-        try {
-          const customizations = item.customizations as any;
-          if (customizations && customizations.addons && Array.isArray(customizations.addons)) {
-            const addons = customizations.addons;
-            const addonsLines = addons.map((a: any) => {
-              const qty = a.quantity || 1;
-              const price = a.price || 0;
-              const totalAddonPrice = price * qty;
-              return `-${qty}x ${a.name} (R$${totalAddonPrice.toFixed(2).replace('.', ',')})`;
-            });
-            
-            if (addonsLines.length > 0) {
-              // Formatar adicionais com cada item em uma linha separada
-              const addonsText = `Adicionais:\n${addonsLines.join('\n')}`;
-              if (finalNotes) {
-                if (!finalNotes.includes('Adicionais:')) {
-                  finalNotes = `${finalNotes}\n\n${addonsText}`;
-                }
-              } else {
-                finalNotes = addonsText;
-              }
-            }
-          }
-        } catch (e) {
-          // Erro silencioso
-        }
-        
-        if ((isAccompaniment || isReceiptDrinkItemName(cleanName)) && finalNotes) {
-          finalNotes = stripRedundantOpcaoFromNotes(cleanName, finalNotes);
-          finalNotes = finalNotes.replace(/Molhos?\s*:\s*/gi, "").trim();
-          finalNotes = finalNotes.replace(/^Obs:\s*Molhos?\s*:\s*/i, "Obs: ").trim();
-          if (finalNotes.match(/^Obs:\s*$/i)) {
-            finalNotes = undefined;
-          }
-        }
-        
-        if (trioLineForItem) {
-          const notesLower = (finalNotes || '').toLowerCase();
-          const trioLower = trioLineForItem.toLowerCase();
-          const alreadyHasTrio = notesLower.includes('trio:') || notesLower.includes('bebida:');
-          if (!alreadyHasTrio || !notesLower.includes(trioLower.slice(0, 15))) {
-            if (finalNotes) {
-              finalNotes = `${trioLineForItem}\n\n${finalNotes}`;
-            } else {
-              finalNotes = trioLineForItem;
-            }
-          }
-        } else if (hasTrioInName && trioInfo) {
-          const trioNote = `- Trio: ${trioInfo}`;
-          if (finalNotes) {
-            finalNotes = `${trioNote}\n\n${finalNotes}`;
-          } else {
-            finalNotes = trioNote;
-          }
-        }
-        
-        return [{
-          name: cleanName,
-          quantity: item.quantity,
-          unitPrice: item.unit_price,
-          totalPrice: item.total_price,
-          notes: sanitizeReceiptNotesForItem(cleanName, finalNotes),
-        }];
-      });
-    }
-
-    if (items.length === 0) {
-      items = [{ name: 'Pedido Online', quantity: 1, unitPrice: order.total_amount, totalPrice: order.total_amount, notes: order.notes }];
-    }
-
-    if (items.length > 0 && items.some(item => !item.notes) && orderItemsForPrint) {
-      const itemsMap = new Map(items.map(item => [item.name.toLowerCase(), item]));
-      orderItemsForPrint.forEach(orderItem => {
-        const itemName = resolveOrderItemDisplayName(orderItem).toLowerCase();
-        const existingItem = itemsMap.get(itemName);
-        if (existingItem && !existingItem.notes && orderItem.notes) {
-          let cleanedNotes = orderItem.notes.trim();
-          cleanedNotes = cleanedNotes.replace(/^(Obs:\s*)+/i, 'Obs: ');
-          cleanedNotes = cleanedNotes.replace(/(Obs:\s*){2,}/gi, 'Obs: ');
-          if (!cleanedNotes.match(/^Obs:\s*$/i)) {
-            cleanedNotes = removeDuplicateReceiptInfo(cleanedNotes) || '';
-            if (cleanedNotes) {
-              existingItem.notes = cleanedNotes;
-            }
-          }
-        }
-      });
-    }
-    
-    items = items.map(item => {
-      if (item.notes) {
-        let cleanedNotes = item.notes.trim();
-        const itemNameLower = item.name.toLowerCase();
-        const isAccompaniment = itemNameLower.includes('batata') || 
-                                itemNameLower.includes('fritas') ||
-                                itemNameLower.includes('frango no pote') ||
-                                itemNameLower.includes('frango pote') ||
-                                itemNameLower.includes('cebola') ||
-                                itemNameLower.includes('mini chickens') ||
-                                itemNameLower.includes('acompanhamento');
-        const isDrink = isReceiptDrinkItemName(item.name);
-        
-        if (isAccompaniment || isDrink) {
-          cleanedNotes = stripRedundantOpcaoFromNotes(item.name, cleanedNotes);
-          cleanedNotes = cleanedNotes.replace(/Molhos?\s*:\s*/gi, "").trim();
-          cleanedNotes = cleanedNotes.replace(/^Obs:\s*Molhos?\s*:\s*/i, "Obs: ").trim();
-          cleanedNotes = cleanedNotes
-            .split("\n")
-            .map((line) => line.trim())
-            .filter(Boolean)
-            .join("\n")
-            .trim();
-        }
-        
-        cleanedNotes = cleanedNotes.replace(/^(Obs:\s*)+/i, 'Obs: ');
-        cleanedNotes = cleanedNotes.replace(/(Obs:\s*){2,}/gi, 'Obs: ');
-        
-        if (cleanedNotes.match(/^Obs:\s+(Molhos?|Observação):/i)) {
-          cleanedNotes = cleanedNotes.replace(/^Obs:\s+/i, '').trim();
-        }
-        
-        if (cleanedNotes.match(/^Obs:\s*$/i)) {
-          cleanedNotes = '';
-        } else {
-          cleanedNotes = removeDuplicateReceiptInfo(cleanedNotes) || '';
-        }
-        
-        const sanitized = sanitizeReceiptNotesForItem(item.name, cleanedNotes);
-        return { ...item, notes: sanitized };
-      }
-      return {
-        ...item,
-        notes: sanitizeReceiptNotesForItem(item.name, item.notes),
-      };
-    });
-
-    if (items.length === 0) {
-      toast.error("Pedido sem itens para imprimir");
-      return;
-    }
-
-    const customerAddressForReceipt = extractDeliveryAddressForReceipt(
-      order.order_type,
-      order.notes
-    );
-
-    // Nome no cupom: só o nome (endereço vai em bloco separado; evita duplicar site Na Brasa + cardápio)
-    let customerDisplay = receiptCustomerNameOnly(order.customer_name, customerAddressForReceipt);
-    let generalInstructions: string | undefined = undefined;
-
-    if (order.order_type === 'takeout') {
-      customerDisplay = `${customerDisplay} - Embalar pra levar`.trim();
-    } else if (order.order_type === 'dine_in') {
-      customerDisplay = `${customerDisplay} - Comer aqui`.trim();
-    }
-    
-    // Tratamento das instruções gerais (Mantendo a limpeza de texto original)
-    if (order.notes) {
-      const text = order.notes.replace(/\*/g, '');
-      
-      let textWithoutTrio = text;
-      textWithoutTrio = textWithoutTrio.replace(/^Trio\s*:\s*[^\n]+/gmi, '');
-      textWithoutTrio = textWithoutTrio.replace(/\nTrio\s*:\s*[^\n]+/gmi, '');
-      
-      let textWithoutServiceType = textWithoutTrio;
-      // Remove termos de serviço do corpo do texto para não duplicar, já que agora está no título
-      textWithoutServiceType = textWithoutServiceType
-        .replace(/comer\s+no\s+local/gi, '')
-        .replace(/comer\s+no\s+estabelecimento/gi, '')
-        .replace(/embalar\s+(para|pra)\s+levar/gi, '')
-        .replace(/\bembalar\b/gi, '')
-        .replace(/\bpara\s+levar\b/gi, '')
-        .replace(/\bpra\s+levar\b/gi, '')
-        .replace(/Forma\s+de\s+consumo[\/:]?\s*embalagem[:\s]*/gi, '')
-        .replace(/Forma\s+de\s+embalagem[:\s]*/gi, '')
-        .replace(/Forma\s+de\s+consumo[:\s]*/gi, '')
-        .replace(/consumo[\/:]?\s*embalagem[:\s]*/gi, '')
-        .trim();
-      
-      const instructionsMatch = textWithoutServiceType.match(/Instruções\s+do\s+Pedido:\s*([\s\S]*?)(?:\n\n|$)/i);
-      if (instructionsMatch && instructionsMatch[1]) {
-        let rawInstructions = instructionsMatch[1].trim();
-        
-        rawInstructions = rawInstructions
-          .replace(/\(?\d{2}\)?\s*\d{4,5}[-\s]?\d{4}/g, '')
-          .replace(/\b\d{10,11}\b/g, '')
-          .replace(/(Tel|Telefone|Fone|Phone)[:\s]*\(?\d{2}\)?\s*\d{4,5}[-\s]?\d{4}/gi, '')
-          .replace(/(Tel|Telefone|Fone|Phone)[:\s]*\d{10,11}/gi, '')
-          .replace(/^(Telefone|Tel|Fone|Phone)[:\s]*$/gmi, '')
-          .replace(/\n(Telefone|Tel|Fone|Phone)[:\s]*$/gmi, '')
-          .replace(/\n(Telefone|Tel|Fone|Phone)[:\s]*\n/gmi, '\n')
-          .trim();
-        
-        rawInstructions = rawInstructions.replace(/Trio\s*:\s*[^\n]+/gi, '').trim();
-        rawInstructions = rawInstructions.replace(/Resumo[:\s]*[\d\s]*x\s*(hamburgueres?|acompanhamentos?|bebidas?)[\s,]*[\d\s]*x\s*(hamburgueres?|acompanhamentos?|bebidas?)?[\s,]*[\d\s]*x\s*(hamburgueres?|acompanhamentos?|bebidas?)?/gi, '').trim();
-        rawInstructions = rawInstructions.replace(/^\s*Resumo[:\s]*.*$/gmi, '').trim();
-        
-        rawInstructions = rawInstructions
-          .replace(/comer\s+no\s+local/gi, '')
-          .replace(/comer\s+no\s+estabelecimento/gi, '')
-          .replace(/embalar\s+(para|pra)\s+levar/gi, '')
-          .replace(/\bembalar\b/gi, '')
-          .replace(/\bpara\s+levar\b/gi, '')
-          .replace(/\bpra\s+levar\b/gi, '')
-          .replace(/Forma\s+de\s+consumo[\/:]?\s*embalagem[:\s]*/gi, '')
-          .replace(/Forma\s+de\s+embalagem[:\s]*/gi, '')
-          .replace(/Forma\s+de\s+consumo[:\s]*/gi, '')
-          .replace(/consumo[\/:]?\s*embalagem[:\s]*/gi, '')
-          .replace(/^\s*comer\s+no\s+local\s*$/gmi, '')
-          .replace(/^\s*embalar\s+(para|pra)\s+levar\s*$/gmi, '')
-          .replace(/^\s*Forma\s+de\s+consumo[\/:]?\s*embalagem[:\s]*\s*$/gmi, '')
-          .replace(/^\s*Forma\s+de\s+embalagem[:\s]*\s*$/gmi, '')
-          .replace(/\n\s*\n+/g, '\n')
-          .replace(/^\s+|\s+$/gm, '')
-          .trim();
-        
-        const hasRealContent = rawInstructions && 
-                              rawInstructions.length > 3 && 
-                              !rawInstructions.match(/^(Telefone|Tel|Fone|Phone)[:\s]*$/i) &&
-                              rawInstructions.replace(/\s/g, '').length > 0;
-        
-        if (hasRealContent) {
-          generalInstructions = removeDuplicateReceiptInfo(rawInstructions) || undefined;
-        } else {
-          generalInstructions = undefined;
-        }
-      } else {
-        let cleanedText = textWithoutServiceType
-          .replace(/\(?\d{2}\)?\s*\d{4,5}[-\s]?\d{4}/g, '')
-          .replace(/\b\d{10,11}\b/g, '')
-          .replace(/(Tel|Telefone|Fone|Phone)[:\s]*\(?\d{2}\)?\s*\d{4,5}[-\s]?\d{4}/gi, '')
-          .replace(/(Tel|Telefone|Fone|Phone)[:\s]*\d{10,11}/gi, '')
-          .replace(/^(Telefone|Tel|Fone|Phone)[:\s]*$/gmi, '')
-          .replace(/\n(Telefone|Tel|Fone|Phone)[:\s]*$/gmi, '')
-          .replace(/\n(Telefone|Tel|Fone|Phone)[:\s]*\n/gmi, '\n')
-          .replace(/\[[^\]]+\]/g, '')
-          .replace(/^Pedido\s+Na\s+Brasa[:\s]*/gmi, '')
-          .replace(/Subtotal[:\s]*R\$\s*[\d.,\s]+/gi, '')
-          .replace(/Taxa\s+de\s+entrega[:\s]*R\$\s*[\d.,\s]+/gi, '')
-          .replace(/Total[:\s]*R\$\s*[\d.,\s]+/gi, '')
-          .replace(/Forma\s+de\s+entrega[:\s]*[^\n]+/gi, '')
-          .replace(/Cliente[:\s]*[^\n]+/gi, '')
-          .replace(/Endereç[oa][:\s]*[^\n]+/gi, '')
-          .replace(/Forma\s+de\s+pagamento[:\s]*[^\n]+/gi, '')
-          .replace(/Resumo[:\s]*[\d\s]*x\s*(hamburgueres?|acompanhamentos?|bebidas?)[\s,]*[\d\s]*x\s*(hamburgueres?|acompanhamentos?|bebidas?)?[\s,]*[\d\s]*x\s*(hamburgueres?|acompanhamentos?|bebidas?)?/gi, '')
-          .replace(/^\s*Resumo[:\s]*.*$/gmi, '')
-          .replace(/comer\s+no\s+local/gi, '')
-          .replace(/comer\s+no\s+estabelecimento/gi, '')
-          .replace(/embalar\s+(para|pra)\s+levar/gi, '')
-          .replace(/\bembalar\b/gi, '')
-          .replace(/\bpara\s+levar\b/gi, '')
-          .replace(/\bpra\s+levar\b/gi, '')
-          .replace(/Forma\s+de\s+consumo[\/:]?\s*embalagem[:\s]*/gi, '')
-          .replace(/Forma\s+de\s+embalagem[:\s]*/gi, '')
-          .replace(/Forma\s+de\s+consumo[:\s]*/gi, '')
-          .replace(/consumo[\/:]?\s*embalagem[:\s]*/gi, '')
-          .replace(/^\s*comer\s+no\s+local\s*$/gmi, '')
-          .replace(/^\s*embalar\s+(para|pra)\s+levar\s*$/gmi, '')
-          .replace(/^\s*Forma\s+de\s+consumo[\/:]?\s*embalagem[:\s]*\s*$/gmi, '')
-          .replace(/^\s*Forma\s+de\s+embalagem[:\s]*\s*$/gmi, '')
-          .trim();
-        
-        cleanedText = cleanedText.replace(/\n\s*\n+/g, '\n').replace(/\s+/g, ' ').trim();
-        
-        const hasRealContent = cleanedText && 
-                              cleanedText.length > 5 && 
-                              !cleanedText.match(/^Trio\s*:/i) && 
-                              !cleanedText.match(/^(comer|embalar|para\s+levar|pra\s+levar)/i) &&
-                              !cleanedText.match(/^(Telefone|Tel|Fone|Phone)[:\s]*$/i) &&
-                              cleanedText.replace(/\s/g, '').length > 0;
-        
-        if (hasRealContent) {
-          generalInstructions = removeDuplicateReceiptInfo(cleanedText) || undefined;
-        } else {
-          generalInstructions = undefined;
-        }
-      }
-    }
-
-    // Mapear order_type para o tipo que aparece no cupom
-    // TAKEOUT e DINE_IN devem aparecer como "pickup" (Retirar) no cupom
-    let receiptOrderType = order.order_type || "delivery";
-    if (receiptOrderType === 'takeout' || receiptOrderType === 'dine_in') {
-      receiptOrderType = 'RETIRADA';
-    }
-
-    const receiptData = {
-      orderNumber: order.order_number,
-      customerName: customerDisplay,
-      customerPhone: order.customer_phone,
-      customerAddress: customerAddressForReceipt,
-      items,
-      subtotal: order.subtotal,
-      discountAmount: order.discount_amount || 0,
-      deliveryFee: order.delivery_fee || 0,
-      totalAmount: order.total_amount,
-      establishmentName: establishment?.name || "",
-      establishmentAddress: (establishment as any)?.address,
-      establishmentPhone: (establishment as any)?.phone,
-      paymentMethod: order.payment_method,
-      paymentMethod2: order.payment_method_2,
-      paymentAmount1: order.payment_amount_1,
-      paymentAmount2: order.payment_amount_2,
-      orderType: receiptOrderType,
-      generalInstructions: generalInstructions,
-      createdAt: order.created_at
-    };
-
-    const printReceiptHandler = isFromNaBrasaSite(order) ? printReceiptNaBrasa : printReceipt;
-
-    await printReceiptHandler(receiptData);
-    toast.success("Pedido enviado para impressão");
-  };
 
   const confirmPrintAfterPaymentMethodChange = async () => {
     const pending = pendingPrintAfterPaymentChange;
@@ -1960,22 +1078,6 @@ const Orders = () => {
     }
   };
 
-  const handleAcceptOrder = async (orderId: string) => {
-    try {
-      const { error } = await supabase
-        .from("orders")
-        .update({ status: "preparing" })
-        .eq("id", orderId);
-
-      if (error) throw error;
-
-      toast.success("Pedido aceito com sucesso");
-      loadOrders();
-    } catch (error) {
-      toast.error("Erro ao aceitar pedido");
-    }
-  };
-
   const handleMarkPaymentAsPaid = async (orderId: string) => {
     try {
       const { error } = await supabase
@@ -2035,13 +1137,13 @@ const Orders = () => {
       // Se for entrega e tiver telefone do cliente, enviar mensagem
       if (order.order_type === 'delivery' && order.customer_phone) {
         try {
-          // Formatar telefone (remover caracteres não numéricos)
-          const phone = order.customer_phone.replace(/\D/g, '');
-          
-          // Mensagem personalizada
-          const message = `🍔 Olá ${order.customer_name || 'Cliente'}! Seu pedido #${order.order_number} está pronto e saiu para entrega! Em breve você receberá seu lanche. Obrigado pela preferência! 🚀`;
-          
-          await sendWhatsApp(phone, message);
+          await sendTemplateMessage({
+            establishmentId: order.establishment_id,
+            order,
+            kind: "saiu_entrega",
+            templates: messageTemplates,
+            establishment,
+          });
           toast.success("Pedido marcado como pronto e mensagem enviada ao cliente!");
         } catch (whatsappError) {
           // Se falhar ao enviar WhatsApp, ainda marca como pronto
@@ -2055,28 +1157,6 @@ const Orders = () => {
     } catch (error: any) {
       console.error('Erro ao marcar pedido como pronto:', error);
       toast.error("Erro ao marcar pedido como pronto");
-    }
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "pending": return "bg-yellow-500";
-      case "preparing": return "bg-blue-500";
-      case "ready": return "bg-green-500";
-      case "completed": return "bg-green-600";
-      case "cancelled": return "bg-red-500";
-      default: return "bg-gray-500";
-    }
-  };
-
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case "pending": return "Pendente";
-      case "preparing": return "Preparando";
-      case "ready": return "Pronto";
-      case "completed": return "Concluído";
-      case "cancelled": return "Cancelado";
-      default: return status;
     }
   };
 
@@ -2476,7 +1556,6 @@ const Orders = () => {
                     return hasNoSourceDomain && isNotNaBrasa && isNotOnline && isNotTotem;
                   })();
                   
-                  const isOnlineOrder = fromNaBrasaSite || isFromOnlineMenu;
                   // Para Na Brasa: isPendingOnline apenas para pedidos do site hamburguerianabrasa.com.br
                   // Para outros: isPendingOnline apenas para pedidos do cardápio online
                   const isPendingOnline = isNaBrasa 
@@ -2486,120 +1565,7 @@ const Orders = () => {
                   return (
                     <Card key={order.id} className="p-6">
                       <div className="flex justify-between items-start">
-                        <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-4">
-                          <div>
-                            <h3 className="font-semibold text-lg mb-2 flex items-center gap-2">
-                              Pedido #{order.order_number}
-                              {fromNaBrasaSite && (
-                                <Badge variant="outline" className="text-xs bg-blue-50 dark:bg-blue-950/20">
-                                  SITE
-                                </Badge>
-                              )}
-                              {isFromOnlineMenu && (
-                                <Badge variant="outline" className="text-xs bg-purple-50 dark:bg-purple-950/20">
-                                  ONLINE
-                                </Badge>
-                              )}
-                              {isFromTotem && (
-                                <Badge variant="outline" className="text-xs bg-orange-50 dark:bg-orange-950/20">
-                                  TOTEM
-                                </Badge>
-                              )}
-                              {order.is_credit_sale && (
-                                <Badge variant="outline" className="text-xs bg-yellow-50 dark:bg-yellow-950/20 border-yellow-500 text-yellow-700 dark:text-yellow-300">
-                                  <CreditCard className="h-3 w-3 mr-1" />
-                                  FIADO
-                                </Badge>
-                              )}
-                              {isPaymentMethodToConfirm(order.payment_method) ? (
-                                <Badge className="text-xs bg-[#f97316] hover:bg-[#f97316] text-white border-none font-bold">
-                                  ⚠️ À CONFIRMAR
-                                </Badge>
-                              ) : (
-                                <Badge variant="outline" className="text-xs text-muted-foreground">
-                                  {getPaymentMethodLabel(order.payment_method)}
-                                </Badge>
-                              )}
-                            </h3>
-                            <div className="space-y-1 text-sm text-muted-foreground">
-                              {order.customer_name && (
-                                <p className="flex items-center">
-                                  <Package className="h-4 w-4 mr-1" />
-                                  {order.customer_name}
-                                </p>
-                              )}
-                              {order.customer_phone && (
-                                <p className="flex items-center">
-                                  <Phone className="h-4 w-4 mr-1" />
-                                  {order.customer_phone}
-                                </p>
-                              )}
-                              {order.table_number && (
-                                <p className="flex items-center">
-                                  <MapPin className="h-4 w-4 mr-1" />
-                                  Mesa {order.table_number}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-                          <div>
-                            <div className="space-y-2">
-                              <Badge className={getStatusColor(order.status)}>
-                                {getStatusText(order.status)}
-                              </Badge>
-                              {order.queued_until_next_open && (
-                                <Badge 
-                                  variant="outline"
-                                  className="border-purple-500 text-purple-700 bg-purple-50 dark:bg-purple-950/20"
-                                  title={order.release_at ? `Será liberado em: ${new Date(order.release_at).toLocaleString("pt-BR")}` : "Pré-pedido aguardando abertura"}
-                                >
-                                  Pré-pedido
-                                  {order.release_at && (
-                                    <span className="ml-2 text-xs">
-                                      ({new Date(order.release_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })})
-                                    </span>
-                                  )}
-                                </Badge>
-                              )}
-                              <div className="flex flex-wrap items-center gap-2">
-                                <Badge 
-                                  variant="outline"
-                                  className={order.payment_status === "paid" 
-                                    ? "border-green-500 text-green-700 bg-green-50 dark:bg-green-950/20" 
-                                    : "border-orange-500 text-orange-700 bg-orange-50 dark:bg-orange-950/20"
-                                  }
-                                >
-                                  {order.payment_status === "paid" ? "Pago" : "Pendente"}
-                                </Badge>
-                                {isPaymentMethodToConfirm(order.payment_method) && (
-                                  <Badge className="bg-[#f97316] hover:bg-[#f97316] text-white border-none text-[11px] font-bold tracking-wide px-2.5 py-0.5">
-                                    ⚠️ Pagamento a confirmar
-                                  </Badge>
-                                )}
-                              </div>
-                              {order.rejection_reason && (
-                                <div className="mt-2 p-2 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded text-xs">
-                                  <strong className="text-red-900 dark:text-red-100 block mb-1">Motivo da Recusa:</strong>
-                                  <p className="text-red-800 dark:text-red-200">{order.rejection_reason}</p>
-                                </div>
-                              )}
-                              <p className="text-sm text-muted-foreground flex items-center">
-                                <Clock className="h-4 w-4 mr-1" />
-                                {new Date(order.created_at).toLocaleString("pt-BR")}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="text-right">
-                            <p className="text-2xl font-bold text-primary flex items-center justify-end">
-                              {formatCurrencyBR(order.total_amount)}
-                            </p>
-                            <p className="text-sm text-muted-foreground">
-                              {order.order_items?.length || 0} item(s)
-                            </p>
-                          </div>
-                        </div>
+                        <OrderSummary order={order} fromNaBrasaSite={!!fromNaBrasaSite} isFromOnlineMenu={!!isFromOnlineMenu} isFromTotem={isFromTotem} />
 
                         <div className="flex flex-col items-end gap-2 ml-4 min-w-0 shrink-0">
                           <div className="flex flex-wrap items-center justify-end gap-2 max-w-full">
@@ -2708,6 +1674,16 @@ const Orders = () => {
                                 </AlertDialog>
                               )}
 
+                              {establishment?.id && (
+                                <OrderMessageButton
+                                  order={order}
+                                  establishmentId={establishment.id}
+                                  establishment={establishment}
+                                  templates={messageTemplates}
+                                  lastSent={messageSummary?.[order.id]}
+                                />
+                              )}
+
                               {/* Menu dropdown "Mais ações" */}
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
@@ -2787,149 +1763,7 @@ const Orders = () => {
                                         Ver Detalhes
                                       </DropdownMenuItem>
                                     </DialogTrigger>
-                                    <DialogContent className="max-w-2xl">
-                                      <DialogHeader>
-                                        <DialogTitle>Detalhes do Pedido #{order.order_number}</DialogTitle>
-                                      </DialogHeader>
-                                      <div className="space-y-4">
-                                        <div className="grid grid-cols-2 gap-4 text-sm">
-                                          <div>
-                                            <strong>Cliente:</strong> {order.customer_name || "N/A"}
-                                          </div>
-                                          <div>
-                                            <strong>Telefone:</strong> {order.customer_phone || "N/A"}
-                                          </div>
-                                          <div>
-                                            <strong>Status:</strong> {getStatusText(order.status)}
-                                          </div>
-                                          <div>
-                                            <strong>Pagamento:</strong>{" "}
-                                            <Badge 
-                                              variant="outline"
-                                              className={order.payment_status === "paid" 
-                                                ? "border-green-500 text-green-700 bg-green-50 dark:bg-green-950/20 ml-2" 
-                                                : "border-orange-500 text-orange-700 bg-orange-50 dark:bg-orange-950/20 ml-2"
-                                              }
-                                            >
-                                              {order.payment_status === "paid" ? "Pago" : "Pendente"}
-                                            </Badge>
-                                          </div>
-                                          <div>
-                                            <strong>Método:</strong>{" "}
-                                            <Badge variant="outline" className="ml-2">
-                                              {getPaymentMethodLabel(order.payment_method)}
-                                            </Badge>
-                                          </div>
-                                          {order.source_domain && (
-                                            <div className="col-span-2">
-                                              <strong>Origem:</strong> {order.source_domain}
-                                            </div>
-                                          )}
-                                        </div>
-                                        
-                                        <div>
-                                          <strong>Itens:</strong>
-                                          <div className="mt-2 space-y-2">
-                                            {order.order_items?.map((item, index) => {
-                                              // Extrair adicionais do campo customizations
-                                              let addonsInfo = null;
-                                              try {
-                                                const customizations = item.customizations as any;
-                                                if (customizations && customizations.addons && Array.isArray(customizations.addons) && customizations.addons.length > 0) {
-                                                  const addons = customizations.addons;
-                                                  addonsInfo = addons.map((a: any) => {
-                                                    const qty = a.quantity || 1;
-                                                    const price = a.price || 0;
-                                                    return `${qty}x ${a.name} (R$ ${(price * qty).toFixed(2)})`;
-                                                  }).join(', ');
-                                                }
-                                              } catch (e) {
-                                                // Erro ao processar customizations - continuar silenciosamente
-                                              }
-                                              
-                                              return (
-                                                <div key={index} className="p-2 border rounded">
-                                                  <div className="flex justify-between items-center">
-                                                    <span className="font-medium">{item.quantity}x {resolveOrderItemDisplayName(item)}</span>
-                                                    <span className="font-semibold">{formatCurrencyBR(item.total_price)}</span>
-                                                  </div>
-                                                  {addonsInfo && (
-                                                    <div className="mt-1.5 text-sm text-muted-foreground pl-2 border-l-2 border-primary/30">
-                                                      <span className="font-medium">Adicionais: </span>
-                                                      <span>{addonsInfo}</span>
-                                                    </div>
-                                                  )}
-                                                  {item.notes && (
-                                                    <div className="mt-1.5 text-sm text-muted-foreground pl-2 border-l-2 border-border">
-                                                      <span className="font-medium">Obs: </span>
-                                                      <span>{item.notes}</span>
-                                                    </div>
-                                                  )}
-                                                </div>
-                                              );
-                                            })}
-                                          </div>
-                                        </div>
-
-                                        {order.notes && (
-                                          <div>
-                                            <strong>Observações:</strong>
-                                            <p className="text-sm text-muted-foreground mt-1">{order.notes}</p>
-                                          </div>
-                                        )}
-
-                                        {order.rejection_reason && (
-                                          <div className="p-3 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-lg">
-                                            <strong className="text-red-900 dark:text-red-100">Motivo da Recusa:</strong>
-                                            <p className="text-sm text-red-800 dark:text-red-200 mt-1">{order.rejection_reason}</p>
-                                          </div>
-                                        )}
-
-                                        {/* Botões de Ação */}
-                                        <div className="pt-4 border-t space-y-3">
-                                          {/* Botão Imprimir Cupom Não Fiscal */}
-                                          <Button
-                                            variant="outline"
-                                            className="w-full"
-                                            onClick={() => handlePrintNonFiscalReceipt(order)}
-                                          >
-                                            <Printer className="h-4 w-4 mr-2" />
-                                            Imprimir Cupom Não Fiscal
-                                          </Button>
-
-                                          {/* Botão Enviar PIX por WhatsApp */}
-                                          {shouldShowWhatsButton(order) && establishment && (
-                                            <div>
-                                              {establishment.pix_key ? (
-                                                <a
-                                                  href={buildWhatsLink(order, establishment)}
-                                                  target="_blank"
-                                                  rel="noopener noreferrer"
-                                                  className="inline-flex items-center gap-2 px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-md transition-colors w-full justify-center"
-                                                >
-                                                  <MessageCircle className="h-4 w-4" />
-                                                  Enviar PIX por WhatsApp
-                                                </a>
-                                              ) : (
-                                                <div className="space-y-2">
-                                                  <Button
-                                                    disabled
-                                                    className="inline-flex items-center gap-2 px-4 py-2 bg-gray-400 cursor-not-allowed w-full"
-                                                    title="Configure sua chave PIX em Configurações"
-                                                  >
-                                                    <MessageCircle className="h-4 w-4" />
-                                                    Enviar PIX por WhatsApp
-                                                  </Button>
-                                                  <p className="text-xs text-muted-foreground">
-                                                    Configure sua chave PIX em Configurações para habilitar esta função
-                                                  </p>
-                                                </div>
-                                              )}
-                                            </div>
-                                          )}
-                                        </div>
-                                      </div>
-                                    </DialogContent>
+                                    <OrderDetailsContent order={order} onPrintNonFiscal={handlePrintNonFiscalReceipt} />
                                   </Dialog>
 
                                   <DropdownMenuSeparator />
@@ -2939,21 +1773,6 @@ const Orders = () => {
                                     <DropdownMenuItem onClick={() => handlePrintOrder(order)}>
                                       <Printer className="h-4 w-4 mr-2" />
                                       {activeTab === "all" ? "Reimprimir Pedido" : "Imprimir Pedido"}
-                                    </DropdownMenuItem>
-                                  )}
-
-                                  {/* Enviar PIX por WhatsApp */}
-                                  {shouldShowWhatsButton(order) && establishment && (establishment.pix_key_value || establishment.pix_key) && (
-                                    <DropdownMenuItem asChild>
-                                      <a
-                                        href={buildWhatsLink(order, establishment)}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="flex items-center"
-                                      >
-                                        <MessageCircle className="h-4 w-4 mr-2" />
-                                        Enviar PIX por WhatsApp
-                                      </a>
                                     </DropdownMenuItem>
                                   )}
 

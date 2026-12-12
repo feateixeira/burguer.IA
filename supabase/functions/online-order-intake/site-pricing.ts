@@ -120,6 +120,9 @@ export function priceSiteOrder(
     if (option.paused) {
       return { ok: false, error: `"${item.name} - ${option.name}" está indisponível no momento. Remova do carrinho para continuar.` };
     }
+    if (!option.product_id) {
+      return { ok: false, error: `"${item.name} - ${option.name}" está indisponível no momento. Remova do carrinho para continuar.` }; // opção sem produto do PDV ligado
+    }
 
     let unit = num(option.price);
 

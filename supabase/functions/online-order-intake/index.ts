@@ -113,11 +113,6 @@ function normalizeProductKey(name: string): string {
     .trim();
 }
 
-function normalizeSku(sku: unknown): string {
-  if (sku === null || sku === undefined) return '';
-  return String(sku).trim();
-}
-
 /** Extrai tamanho/variante enviada pelo site (Opção: P, Variante: M, complements, etc.). */
 function extractSiteItemVariant(item: Record<string, unknown>): string {
   const texts: string[] = [];
@@ -187,197 +182,6 @@ function buildSiteItemDisplayName(baseName: string, variant: string): string {
   }
 
   return `${base} ${v}`;
-}
-
-function pickProductByPrice<T extends { id: string; name: string; price?: number | null }>(
-  candidates: T[],
-  unitPrice: number
-): string | null {
-  if (candidates.length === 0) return null;
-  if (candidates.length === 1) return candidates[0].id;
-
-  if (unitPrice > 0) {
-    const priced = candidates.filter(
-      (p) => p.price != null && Math.abs(Number(p.price) - unitPrice) < 0.02
-    );
-    if (priced.length >= 1) return priced[0].id;
-  }
-
-  return candidates.sort((a, b) => a.name.length - b.name.length)[0].id;
-}
-
-function extractIncomingOrderItems(order: Record<string, unknown>): unknown[] {
-  const items = order.items;
-  if (Array.isArray(items) && items.length > 0) return items;
-  const cart = order.cart;
-  if (Array.isArray(cart) && cart.length > 0) return cart;
-  const lineItems = order.line_items ?? order.lineItems;
-  if (Array.isArray(lineItems) && lineItems.length > 0) return lineItems;
-  return [];
-}
-
-function parseBracketItemsFromText(text: string): Array<Record<string, unknown>> {
-  if (!text?.trim()) return [];
-
-  const parsePrice = (raw: string) => {
-    const s = raw.trim();
-    if (s.includes(',')) {
-      return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
-    }
-    return parseFloat(s) || 0;
-  };
-
-  const parsed: Array<Record<string, unknown>> = [];
-  const bracketRegex = /\[([^\]]+)\]/g;
-  let match: RegExpExecArray | null;
-
-  while ((match = bracketRegex.exec(text)) !== null) {
-    const itemText = match[1].trim();
-    if (!itemText) continue;
-
-    const qtyMatch = itemText.match(/^(\d+)x\s+/i);
-    if (!qtyMatch) continue;
-
-    const quantity = parseInt(qtyMatch[1], 10) || 1;
-    if (quantity <= 0) continue;
-
-    let remaining = itemText.replace(/^\d+x\s+/i, '').trim();
-    const priceMatch = remaining.match(/R\$\s*([\d.,]+)/i);
-    if (!priceMatch) continue;
-
-    const totalPrice = parsePrice(priceMatch[1]);
-    if (totalPrice <= 0) continue;
-
-    remaining = remaining.replace(/R\$\s*[\d.,]+\s*/i, '').trim();
-
-    let obs = '';
-    const obsMatch = remaining.match(/\s*(Obs:|Observação:)\s*(.+)$/i);
-    if (obsMatch?.[2]) {
-      obs = obsMatch[2].trim();
-      remaining = remaining.replace(/\s*(Obs:|Observação:).*$/i, '').trim();
-    }
-
-    const name = remaining
-      .replace(/\s*(Molhos?:|Molho especial:).*$/i, '')
-      .trim();
-
-    if (!name) continue;
-
-    const tailStart = match.index + match[0].length;
-    const tail = text.slice(tailStart, tailStart + 160);
-    const opcaoTail = tail.match(/^\s*(?:\n|\r\n?)\s*Opção\s*:\s*([^\n\r\[]+)/i);
-    if (opcaoTail?.[1]?.trim()) {
-      const opcaoLine = `Opção: ${opcaoTail[1].trim()}`;
-      obs = obs ? `${obs} | ${opcaoLine}` : opcaoLine;
-    }
-
-    parsed.push({
-      name,
-      quantity,
-      unit_price: totalPrice / quantity,
-      price: totalPrice / quantity,
-      ...(obs ? { obs } : {}),
-    });
-  }
-
-  return parsed;
-}
-
-async function getSiteOrderPlaceholderProductId(
-  supabase: ReturnType<typeof createClient>,
-  establishmentId: string
-): Promise<string | null> {
-  const { data: existing } = await supabase
-    .from('products')
-    .select('id')
-    .eq('establishment_id', establishmentId)
-    .eq('sku', SITE_PLACEHOLDER_SKU)
-    .maybeSingle();
-
-  if (existing?.id) return existing.id;
-
-  const { data: created, error } = await supabase
-    .from('products')
-    .insert({
-      establishment_id: establishmentId,
-      name: 'Item do Site',
-      sku: SITE_PLACEHOLDER_SKU,
-      price: 0,
-      active: false,
-    })
-    .select('id')
-    .single();
-
-  if (error || !created?.id) {
-    console.error('Erro ao criar produto placeholder para itens do site:', error);
-    return null;
-  }
-
-  return created.id;
-}
-
-function resolveProductIdFromCatalog(
-  item: Record<string, unknown>,
-  allProducts: Array<{ id: string; name: string; sku: string | null; price?: number | null }>
-): string | null {
-  const productId = item.product_id ?? item.productId;
-  if (productId && typeof productId === 'string') {
-    const byId = allProducts.find((p) => p.id === productId);
-    if (byId) return byId.id;
-  }
-
-  const sku = normalizeSku(item.sku);
-  if (sku) {
-    const bySku = allProducts.find((p) => normalizeSku(p.sku) === sku);
-    if (bySku) return bySku.id;
-  }
-
-  const rawName = String(item.name ?? item.title ?? item.product_name ?? '').trim();
-  if (!rawName) return null;
-
-  const unitPrice = Number(item.unit_price ?? item.unitPrice ?? item.price ?? 0);
-  const variant = extractSiteItemVariant(item);
-
-  if (variant) {
-    const variantCandidates = [
-      `${rawName} ${variant}`,
-      `${rawName} - ${variant}`,
-      `${rawName}-${variant}`,
-      `${rawName} - ${variant.toUpperCase()}`,
-      `${rawName} ${variant.toUpperCase()}`,
-    ];
-
-    for (const candidate of variantCandidates) {
-      const candidateKey = normalizeProductKey(candidate);
-      const exact = allProducts.find((p) => normalizeProductKey(p.name) === candidateKey);
-      if (exact) return exact.id;
-    }
-
-    const baseKey = normalizeProductKey(rawName);
-    const variantKey = normalizeProductKey(variant);
-    const variantMatches = allProducts.filter((p) => {
-      const n = normalizeProductKey(p.name);
-      if (!n.includes(baseKey)) return false;
-      return (
-        n.endsWith(` ${variantKey}`) ||
-        n.endsWith(`-${variantKey}`) ||
-        n.endsWith(` ${variant.toUpperCase()}`) ||
-        n.endsWith(`-${variant.toUpperCase()}`)
-      );
-    });
-    const byVariant = pickProductByPrice(variantMatches, unitPrice);
-    if (byVariant) return byVariant;
-  }
-
-  const key = normalizeProductKey(rawName);
-  const byExactName = allProducts.find((p) => normalizeProductKey(p.name) === key);
-  if (byExactName) return byExactName.id;
-
-  const containsMatches = allProducts.filter((p) => {
-    const n = normalizeProductKey(p.name);
-    return n.includes(key) || key.includes(n);
-  });
-  return pickProductByPrice(containsMatches, unitPrice);
 }
 
 /** Lê o slug da unidade enviado pelo site (body ou headers). */
@@ -612,51 +416,58 @@ serve(async (req) => {
       throw new Error('Order não encontrado no body');
     }
 
-    // Gestor do Site: pedido com ids do cardápio → confere no banco e recalcula
-    // o preço. Pedido no formato antigo (sem site_item_id) segue como antes.
-    let sitePricing: { subtotal: number; delivery_fee: number } | null = null;
-    {
-      const incoming = extractIncomingOrderItems(order as Record<string, unknown>);
-      if (isSitePricedOrder(incoming)) {
-        const { data: estRow } = await supabase
-          .from('establishments')
-          .select('site_unit_slug')
-          .eq('id', establishment.id)
-          .maybeSingle();
-        const { data: catalog, error: catalogError } = estRow?.site_unit_slug
-          ? await supabase.rpc('get_site_catalog', { p_unit_slug: estRow.site_unit_slug })
-          : { data: null, error: null };
-
-        if (catalogError || !catalog) {
-          console.error('get_site_catalog falhou para', establishment.id, catalogError);
-          return new Response(JSON.stringify({
-            ok: false,
-            error: 'Sistema de pedidos temporariamente indisponível. Você pode enviar pelo WhatsApp da unidade.',
-          }), {
-            status: 503,
-            headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' },
-          });
-        }
-
-        const orderType = String(order.meta?.orderType ?? order.order_type ?? order.delivery_type ?? '');
-        const result = priceSiteOrder(catalog as SiteCatalog, incoming as never[], order.totals ?? {}, orderType);
-        if (!result.ok) {
-          console.warn('Pedido do site recusado na conferência:', result.error);
-          return new Response(JSON.stringify({ ok: false, error: result.error, code: 'site_catalog_mismatch' }), {
-            status: 409,
-            headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' },
-          });
-        }
-
-        // Preço e produto do PDV passam a vir do banco, não do navegador.
-        for (const p of result.items) {
-          const raw = incoming[p.index] as Record<string, unknown>;
-          raw.unit_price = p.unit_price;
-          raw.product_id = p.product_id;
-        }
-        sitePricing = { subtotal: result.subtotal, delivery_fee: result.delivery_fee };
-      }
+    // Todo pedido precisa vir com os ids do cardápio (site_items). Preço e produto
+    // do PDV são conferidos e recalculados aqui, nunca aceitos do navegador.
+    const incoming: unknown[] = Array.isArray(order.items) ? order.items : [];
+    if (incoming.length === 0 || !isSitePricedOrder(incoming)) {
+      return new Response(JSON.stringify({
+        ok: false,
+        error: incoming.length === 0
+          ? 'Pedido sem itens.'
+          : 'O site está desatualizado. Atualize a página (F5) e monte o carrinho de novo.',
+        code: 'site_catalog_mismatch',
+      }), {
+        status: incoming.length === 0 ? 400 : 409,
+        headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' },
+      });
     }
+    const { data: estRow } = await supabase
+      .from('establishments')
+      .select('site_unit_slug')
+      .eq('id', establishment.id)
+      .maybeSingle();
+    const { data: catalog, error: catalogError } = estRow?.site_unit_slug
+      ? await supabase.rpc('get_site_catalog', { p_unit_slug: estRow.site_unit_slug })
+      : { data: null, error: null };
+
+    if (catalogError || !catalog) {
+      console.error('get_site_catalog falhou para', establishment.id, catalogError);
+      return new Response(JSON.stringify({
+        ok: false,
+        error: 'Sistema de pedidos temporariamente indisponível. Você pode enviar pelo WhatsApp da unidade.',
+      }), {
+        status: 503,
+        headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' },
+      });
+    }
+
+    const orderType = String(order.meta?.orderType ?? order.order_type ?? order.delivery_type ?? '');
+    const result = priceSiteOrder(catalog as SiteCatalog, incoming as never[], order.totals ?? {}, orderType);
+    if (!result.ok) {
+      console.warn('Pedido do site recusado na conferência:', result.error);
+      return new Response(JSON.stringify({ ok: false, error: result.error, code: 'site_catalog_mismatch' }), {
+        status: 409,
+        headers: { ...corsHeadersFor(req), 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Preço e produto do PDV passam a vir do banco, não do navegador.
+    for (const p of result.items) {
+      const raw = incoming[p.index] as Record<string, unknown>;
+      raw.unit_price = p.unit_price;
+      raw.product_id = p.product_id;
+    }
+    const sitePricing = { subtotal: result.subtotal, delivery_fee: result.delivery_fee };
 
     // Extract category quantities from order (burger, side, drink)
     // These come from the external website
@@ -721,9 +532,9 @@ serve(async (req) => {
     }
 
     // Calculate totals (garantir número válido — payload às vezes manda string)
-    const subtotal = sitePricing ? sitePricing.subtotal : (Number(order.totals?.subtotal ?? 0) || 0);
-    let deliveryFee = sitePricing ? sitePricing.delivery_fee : (Number(order.totals?.delivery_fee ?? 0) || 0);
-    const discountAmount = sitePricing ? 0 : (Number(order.totals?.discount ?? 0) || 0);
+    const subtotal = sitePricing.subtotal;
+    let deliveryFee = sitePricing.delivery_fee;
+    const discountAmount = 0;
     
     // Verificar se há promoção de frete grátis ativa (apenas para pedidos de entrega)
     let freeDeliveryPromotionId: string | null = null;
@@ -747,11 +558,7 @@ serve(async (req) => {
       }
     }
     
-    let totalAmount = subtotal + deliveryFee - discountAmount;
-    if (!sitePricing && order.totals?.final_total !== undefined && order.totals?.final_total !== null) {
-      const n = Number(order.totals.final_total);
-      if (!Number.isNaN(n)) totalAmount = n;
-    }
+    const totalAmount = subtotal + deliveryFee - discountAmount;
 
     // Preparar nome do cliente ANTES de extrair serviceType (para poder verificar no nome)
     const customerNameRaw = order.customer?.name || 'Cliente Online';
@@ -1436,28 +1243,9 @@ serve(async (req) => {
 
     // Create order items (falha nos itens NUNCA cancela o pedido)
     try {
-    let incomingItems = extractIncomingOrderItems(order as Record<string, unknown>);
-    if (incomingItems.length === 0) {
-      const meta = order.meta as Record<string, unknown> | undefined;
-      const customer = order.customer as Record<string, unknown> | undefined;
-      const previewText = String(
-        meta?.whatsapp_message_preview ?? customer?.notes ?? ''
-      );
-      const fromPreview = parseBracketItemsFromText(previewText);
-      if (fromPreview.length > 0) {
-        console.log(`Itens extraídos do preview WhatsApp: ${fromPreview.length}`);
-        incomingItems = fromPreview;
-      }
-    }
+    const incomingItems = incoming;
 
     if (incomingItems.length > 0) {
-      const { data: catalogProducts } = await supabase
-        .from('products')
-        .select('id, name, sku, price')
-        .eq('establishment_id', establishment.id);
-
-      const allProducts = catalogProducts || [];
-      let placeholderProductId: string | null = null;
 
       const orderItems = incomingItems
         .filter((rawItem: unknown) => {
@@ -1479,8 +1267,7 @@ serve(async (req) => {
           const item = rawItem as Record<string, unknown>;
           const unitPrice = Number(item.unit_price ?? item.unitPrice ?? item.price ?? 0);
           const quantity = Math.max(1, Number(item.qty ?? item.quantity ?? 1) || 1);
-          let productId = resolveProductIdFromCatalog(item, allProducts);
-          const usedPlaceholder = !productId;
+          const productId = String(item.product_id);
 
           let itemNotes = '';
           if (item.obs && String(item.obs).trim()) {
@@ -1540,58 +1327,12 @@ serve(async (req) => {
             total_price: unitPrice * quantity,
             notes: itemNotes || null,
             customizations,
-            _usedPlaceholder: usedPlaceholder,
-            _cleanItemName: siteDisplayName || cleanItemName,
           };
         });
 
-      const needsPlaceholder = orderItems.some((item: { _usedPlaceholder?: boolean }) => item._usedPlaceholder);
-      if (needsPlaceholder) {
-        try {
-          placeholderProductId = await getSiteOrderPlaceholderProductId(supabase, establishment.id);
-        } catch (placeholderErr) {
-          console.warn('Não foi possível obter produto placeholder; itens sem match serão omitidos:', placeholderErr);
-        }
-      }
-
-      const validOrderItems = orderItems
-        .map((item: {
-          order_id: string;
-          product_id: string | null;
-          quantity: number;
-          unit_price: number;
-          total_price: number;
-          notes: string | null;
-          customizations: Record<string, unknown>;
-          _usedPlaceholder?: boolean;
-          _cleanItemName?: string;
-        }) => {
-          if (!item.product_id && placeholderProductId) {
-            return {
-              order_id: item.order_id,
-              product_id: placeholderProductId,
-              quantity: item.quantity,
-              unit_price: item.unit_price,
-              total_price: item.total_price,
-              notes: item.notes,
-              customizations: {
-                ...item.customizations,
-                site_item_name: item._cleanItemName || item.customizations.site_item_name,
-              },
-            };
-          }
-          const { _usedPlaceholder, _cleanItemName, ...rest } = item;
-          return rest;
-        })
-        .filter((item: { product_id: string | null }) => item.product_id);
+      const validOrderItems = orderItems;
 
       if (validOrderItems.length > 0) {
-        const unmatched = orderItems.filter((i: { _usedPlaceholder?: boolean }) => i._usedPlaceholder).length;
-        if (unmatched > 0) {
-          console.warn(
-            `${unmatched} item(ns) do site sem match no cardápio da unidade ${establishment.id}; usando placeholder com site_item_name`
-          );
-        }
         const { error: itemsError } = await supabase
           .from('order_items')
           .insert(validOrderItems);

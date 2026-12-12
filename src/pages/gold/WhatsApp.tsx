@@ -4,17 +4,20 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { usePlanAccess } from "@/hooks/usePlanAccess";
 import { useSidebarWidth } from "@/hooks/useSidebarWidth";
 import { WhatsAppConnection } from "@/components/whatsapp/WhatsAppConnection";
+import { TemplatesEditor } from "@/features/orders/messages/TemplatesEditor";
+import { useCurrentEstablishment } from "@/hooks/useCurrentEstablishment";
 
 const WhatsApp = () => {
   const sidebarWidth = useSidebarWidth();
   const planAccess = usePlanAccess();
   const hasAccess = planAccess?.hasWhatsAppAccess || false;
+  const { data: establishment } = useCurrentEstablishment();
 
   return (
     <div className="flex min-h-screen bg-background">
       <Sidebar />
       <div className="flex-1 transition-all duration-300" style={{ marginLeft: `${sidebarWidth}px` }}>
-        <div className="container mx-auto max-w-3xl p-4">
+        <div className="container mx-auto max-w-5xl p-4">
           <header className="mb-6">
             <div className="mb-2 flex items-center gap-2">
               <MessageCircle className="h-6 w-6 text-green-500" />
@@ -26,7 +29,10 @@ const WhatsApp = () => {
           </header>
 
           {hasAccess ? (
-            <WhatsAppConnection />
+            <div className="grid gap-6">
+              <WhatsAppConnection />
+              {establishment && <TemplatesEditor establishment={establishment} />}
+            </div>
           ) : (
             <Card>
               <CardHeader>

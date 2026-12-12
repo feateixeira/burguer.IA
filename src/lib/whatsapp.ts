@@ -78,16 +78,17 @@ export function saveWhatsConfig(cfg: WhatsConfig | null) {
 }
 
 function subscribe(cb: () => void) {
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY) {
-      cached = undefined;
-      cb();
-    }
+  const onChange = () => {
+    cached = undefined;
+    cb();
   };
-  window.addEventListener(CHANGE_EVENT, cb);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY) onChange();
+  };
+  window.addEventListener(CHANGE_EVENT, onChange);
   window.addEventListener("storage", onStorage);
   return () => {
-    window.removeEventListener(CHANGE_EVENT, cb);
+    window.removeEventListener(CHANGE_EVENT, onChange);
     window.removeEventListener("storage", onStorage);
   };
 }

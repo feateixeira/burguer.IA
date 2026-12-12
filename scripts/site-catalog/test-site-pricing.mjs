@@ -133,3 +133,15 @@ test('formato antigo não passa pela conferência nova', () => {
   assert.equal(isSitePricedOrder([{ name: 'X', sku: '1' }]), false);
   assert.equal(isSitePricedOrder([burger()]), true);
 });
+
+test('recusa opção sem produto do PDV ligado', () => {
+  const semProduto = structuredClone(catalog);
+  semProduto.items[0].options[1].product_id = null;
+  assert.match(priceSiteOrder(semProduto, [burger()], { subtotal: 23 }, 'pickup').error, /indisponível/);
+});
+
+test('pedido sem itens no formato novo é recusado', () => {
+  const r = priceSiteOrder(catalog, [{ name: 'X', sku: '1', qty: 1, unit_price: 10 }], { subtotal: 10 }, 'pickup');
+  assert.equal(r.ok, false);
+  assert.match(r.error, /formato antigo/);
+});

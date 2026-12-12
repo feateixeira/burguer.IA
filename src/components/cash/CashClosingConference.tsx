@@ -129,9 +129,9 @@ export function CashClosingConference({
                   className={cn(
                     "text-[13px] font-bold text-center w-full py-1.5 rounded-md",
                     tone === "vazio" && "text-[#9ca3af]",
-                    tone === "ok" && "text-[#16a34a] bg-green-50 dark:bg-green-950/30",
-                    tone === "sobra" && "text-[#d97706] bg-amber-50 dark:bg-amber-950/30",
-                    tone === "falta" && "text-[#dc2626] bg-red-50 dark:bg-red-950/30"
+                    tone === "ok" && "text-[#16a34a] bg-success/10",
+                    tone === "sobra" && "text-[#d97706] bg-warning/10",
+                    tone === "falta" && "text-[#dc2626] bg-destructive/10"
                   )}
                 >
                   {diff === null ? "—" : formatDiffLabel(diff)}

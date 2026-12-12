@@ -95,7 +95,7 @@ export function ProductGrid({ searchTerm, setSearchTerm, combosOpen, setCombosOp
                                 {(() => {
                                   const applied = getAppliedPromotionForProduct(product);
                                   return applied ? (
-                                    <div className="text-[10px] text-green-700 dark:text-green-300">Promoção: {applied.promotionName}</div>
+                                    <div className="text-[10px] text-success">Promoção: {applied.promotionName}</div>
                                   ) : null;
                                 })()}
                               </div>

@@ -269,7 +269,7 @@ const CashReview = () => {
         <CardContent>
           {pendingSessions.length === 0 ? (
             <div className="text-center py-8">
-              <CheckCircle className="h-12 w-12 text-green-500 mx-auto mb-4" />
+              <CheckCircle className="h-12 w-12 text-success mx-auto mb-4" />
               <p className="text-lg font-semibold">Nenhuma sessão pendente</p>
               <p className="text-muted-foreground">
                 Todas as sessões foram validadas ou não há fechamentos pendentes.
@@ -316,10 +316,10 @@ const CashReview = () => {
                             {calculateDifference(session, 'cash') !== null && (
                               <p className={`text-xs font-semibold ${
                                 calculateDifference(session, 'cash') === 0 
-                                  ? "text-green-600" 
+                                  ? "text-success" 
                                   : calculateDifference(session, 'cash')! > 0 
-                                    ? "text-blue-600" 
-                                    : "text-red-600"
+                                    ? "text-info" 
+                                    : "text-destructive"
                               }`}>
                                 {calculateDifference(session, 'cash')! >= 0 ? "+" : ""}
                                 {formatCurrency(calculateDifference(session, 'cash')!)}
@@ -335,10 +335,10 @@ const CashReview = () => {
                             {calculateDifference(session, 'pix') !== null && (
                               <p className={`text-xs font-semibold ${
                                 calculateDifference(session, 'pix') === 0 
-                                  ? "text-green-600" 
+                                  ? "text-success" 
                                   : calculateDifference(session, 'pix')! > 0 
-                                    ? "text-blue-600" 
-                                    : "text-red-600"
+                                    ? "text-info" 
+                                    : "text-destructive"
                               }`}>
                                 {calculateDifference(session, 'pix')! >= 0 ? "+" : ""}
                                 {formatCurrency(calculateDifference(session, 'pix')!)}
@@ -354,10 +354,10 @@ const CashReview = () => {
                             {calculateDifference(session, 'card') !== null && (
                               <p className={`text-xs font-semibold ${
                                 calculateDifference(session, 'card') === 0 
-                                  ? "text-green-600" 
+                                  ? "text-success" 
                                   : calculateDifference(session, 'card')! > 0 
-                                    ? "text-blue-600" 
-                                    : "text-red-600"
+                                    ? "text-info" 
+                                    : "text-destructive"
                               }`}>
                                 {calculateDifference(session, 'card')! >= 0 ? "+" : ""}
                                 {formatCurrency(calculateDifference(session, 'card')!)}
@@ -377,10 +377,10 @@ const CashReview = () => {
                             {totalDiff !== null && (
                               <p className={`text-xs font-semibold ${
                                 totalDiff === 0 
-                                  ? "text-green-600" 
+                                  ? "text-success" 
                                   : totalDiff > 0 
-                                    ? "text-blue-600" 
-                                    : "text-red-600"
+                                    ? "text-info" 
+                                    : "text-destructive"
                               }`}>
                                 {totalDiff >= 0 ? "+" : ""}
                                 {formatCurrency(totalDiff)}
@@ -444,10 +444,10 @@ const CashReview = () => {
                           <TableCell className="text-right">{formatCurrency(selectedSession.counted_cash || 0)}</TableCell>
                           <TableCell className={`text-right font-semibold ${
                             calculateDifference(selectedSession, 'cash') === 0 
-                              ? "text-green-600" 
+                              ? "text-success" 
                               : calculateDifference(selectedSession, 'cash')! > 0 
-                                ? "text-blue-600" 
-                                : "text-red-600"
+                                ? "text-info" 
+                                : "text-destructive"
                           }`}>
                             {calculateDifference(selectedSession, 'cash') !== null && (
                               <>
@@ -463,10 +463,10 @@ const CashReview = () => {
                           <TableCell className="text-right">{formatCurrency(selectedSession.counted_pix || 0)}</TableCell>
                           <TableCell className={`text-right font-semibold ${
                             calculateDifference(selectedSession, 'pix') === 0 
-                              ? "text-green-600" 
+                              ? "text-success" 
                               : calculateDifference(selectedSession, 'pix')! > 0 
-                                ? "text-blue-600" 
-                                : "text-red-600"
+                                ? "text-info" 
+                                : "text-destructive"
                           }`}>
                             {calculateDifference(selectedSession, 'pix') !== null && (
                               <>
@@ -482,10 +482,10 @@ const CashReview = () => {
                           <TableCell className="text-right">{formatCurrency(getCountedCardTotal(selectedSession))}</TableCell>
                           <TableCell className={`text-right font-semibold ${
                             calculateDifference(selectedSession, 'card') === 0 
-                              ? "text-green-600" 
+                              ? "text-success" 
                               : calculateDifference(selectedSession, 'card')! > 0 
-                                ? "text-blue-600" 
-                                : "text-red-600"
+                                ? "text-info" 
+                                : "text-destructive"
                           }`}>
                             {calculateDifference(selectedSession, 'card') !== null && (
                               <>
@@ -505,10 +505,10 @@ const CashReview = () => {
                           )}</TableCell>
                           <TableCell className={`text-right ${
                             calculateDifference(selectedSession, 'total') === 0 
-                              ? "text-green-600" 
+                              ? "text-success" 
                               : calculateDifference(selectedSession, 'total')! > 0 
-                                ? "text-blue-600" 
-                                : "text-red-600"
+                                ? "text-info" 
+                                : "text-destructive"
                           }`}>
                             {calculateDifference(selectedSession, 'total') !== null && (
                               <>

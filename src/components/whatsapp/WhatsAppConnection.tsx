@@ -47,12 +47,12 @@ export function WhatsAppConnection() {
         <CardContent className="flex min-h-[260px] flex-col items-center justify-center gap-4 text-center">
           {loading || state === "starting" ? (
             <>
-              <Loader2 className="h-10 w-10 animate-spin text-green-500" />
+              <Loader2 className="h-10 w-10 animate-spin text-success" />
               <p className="text-muted-foreground">Abrindo o WhatsApp… pode levar alguns segundos.</p>
             </>
           ) : state === "offline" ? (
             <>
-              <PlugZap className="h-10 w-10 text-red-500" />
+              <PlugZap className="h-10 w-10 text-destructive" />
               <div className="space-y-1">
                 <p className="font-semibold">O serviço de WhatsApp não está aberto neste computador.</p>
                 <p className="text-sm text-muted-foreground">
@@ -73,9 +73,9 @@ export function WhatsAppConnection() {
             </>
           ) : state === "ready" ? (
             <>
-              <CheckCircle2 className="h-12 w-12 text-green-600" />
+              <CheckCircle2 className="h-12 w-12 text-success" />
               <div>
-                <p className="text-xl font-semibold text-green-600">Conectado</p>
+                <p className="text-xl font-semibold text-success">Conectado</p>
                 {status?.account && (
                   <p className="text-muted-foreground">
                     {status.account.name} {status.account.number && `· +${status.account.number}`}
@@ -86,7 +86,7 @@ export function WhatsAppConnection() {
             </>
           ) : (
             <>
-              <Smartphone className="h-10 w-10 text-red-500" />
+              <Smartphone className="h-10 w-10 text-destructive" />
               <p className="font-semibold">WhatsApp desconectado. Gerando um novo QR Code…</p>
               {status?.error && <p className="text-sm text-muted-foreground">{status.error}</p>}
             </>
@@ -108,11 +108,11 @@ export function WhatsAppConnection() {
 function StateBadge({ state }: { state?: string }) {
   if (!state) return null;
   const map: Record<string, [string, string]> = {
-    ready: ["Online", "border-green-500 text-green-600"],
-    qr: ["Aguardando QR", "border-amber-500 text-amber-600"],
-    starting: ["Iniciando", "border-amber-500 text-amber-600"],
+    ready: ["Online", "border-success text-success"],
+    qr: ["Aguardando QR", "border-warning text-warning"],
+    starting: ["Iniciando", "border-warning text-warning"],
   };
-  const [label, cls] = map[state] ?? ["Offline", "border-red-500 text-red-600"];
+  const [label, cls] = map[state] ?? ["Offline", "border-destructive text-destructive"];
   return (
     <Badge variant="outline" className={cls}>
       {label}
@@ -181,7 +181,7 @@ function KeyForm({
             <Input id="wa-url" value={url} onChange={(e) => setUrl(e.target.value)} />
           </div>
           <div className="flex gap-2">
-            <Button type="submit" disabled={checking || !token.trim()} className="bg-green-600 hover:bg-green-700">
+            <Button type="submit" disabled={checking || !token.trim()} className="bg-success hover:bg-success/90">
               {checking && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Salvar
             </Button>
@@ -194,7 +194,7 @@ function KeyForm({
               <Button
                 type="button"
                 variant="ghost"
-                className="ml-auto text-red-600"
+                className="ml-auto text-destructive"
                 onClick={() => {
                   saveWhatsConfig(null);
                   onSaved();
@@ -215,7 +215,7 @@ function DisconnectButton({ onDone }: { onDone: () => void }) {
   return (
     <Button
       variant="outline"
-      className="border-red-200 text-red-600 hover:bg-red-50"
+      className="border-destructive/30 text-destructive hover:bg-destructive/10"
       disabled={busy}
       onClick={async () => {
         if (!confirm("Desconectar este número? Será preciso escanear o QR Code de novo.")) return;

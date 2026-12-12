@@ -14,6 +14,7 @@ import { useTrialCheck } from "@/hooks/useTrialCheck";
 import { usePlanAccess } from "@/hooks/usePlanAccess";
 import { isNaBrasaName, isSystemAdmin } from "@/lib/tenant";
 import { WhatsStatusDot } from "@/components/whatsapp/WhatsStatusDot";
+import { setSidebarCollapsed, useSidebarCollapsed } from "@/components/layout/sidebarState";
 
 const items = [
   { name: "PDV", href: "/pdv", icon: Receipt, show: ["master", "admin", "atendente"] },
@@ -44,10 +45,8 @@ const cadastrosSubItems = [
 
 const Sidebar = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(() => {
-    const saved = localStorage.getItem("sidebar_collapsed");
-    return saved === "true";
-  });
+  const isCollapsed = useSidebarCollapsed();
+  const setIsCollapsed = setSidebarCollapsed;
   const [establishmentName, setEstablishmentName] = useState<string>("burguer.IA");
   const [userEmail, setUserEmail] = useState<string>("");
   const [isNaBrasa, setIsNaBrasa] = useState(false);
@@ -102,10 +101,6 @@ const Sidebar = () => {
 
     loadEstablishmentName();
   }, []);
-
-  useEffect(() => {
-    localStorage.setItem("sidebar_collapsed", isCollapsed.toString());
-  }, [isCollapsed]);
 
   // Abrir menu Financeiro se estiver na rota
   useEffect(() => {
@@ -584,17 +579,17 @@ const Sidebar = () => {
                 <div className={cn(
                   "flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs border transition-colors",
                   (trialStatus.trialDaysLeft !== null && trialStatus.trialDaysLeft <= 3) || trialStatus.trialDaysLeft === null
-                    ? "bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400" 
+                    ? "bg-destructive/10 border-destructive/20 text-destructive" 
                     : trialStatus.trialDaysLeft <= 7 
-                    ? "bg-yellow-500/10 border-yellow-500/20 text-yellow-600 dark:text-yellow-400"
+                    ? "bg-warning/10 border-warning/20 text-warning"
                     : "bg-primary/10 border-primary/20 text-primary"
                 )}>
                   <AlertTriangle className={cn(
                     "h-3.5 w-3.5 flex-shrink-0",
                     (trialStatus.trialDaysLeft !== null && trialStatus.trialDaysLeft <= 3) || trialStatus.trialDaysLeft === null
-                      ? "text-red-600 dark:text-red-400" 
+                      ? "text-destructive" 
                       : trialStatus.trialDaysLeft <= 7 
-                      ? "text-yellow-600 dark:text-yellow-400"
+                      ? "text-warning"
                       : "text-primary"
                   )} />
                   <span className="flex-1 truncate font-medium">
@@ -613,9 +608,9 @@ const Sidebar = () => {
                   className={cn(
                     "flex items-center justify-center p-1.5 rounded-md border transition-colors",
                     (trialStatus.trialDaysLeft !== null && trialStatus.trialDaysLeft <= 3) || trialStatus.trialDaysLeft === null
-                      ? "bg-red-500/10 border-red-500/20" 
+                      ? "bg-destructive/10 border-destructive/20" 
                       : trialStatus.trialDaysLeft <= 7 
-                      ? "bg-yellow-500/10 border-yellow-500/20"
+                      ? "bg-warning/10 border-warning/20"
                       : "bg-primary/10 border-primary/20"
                   )} 
                   title={
@@ -631,9 +626,9 @@ const Sidebar = () => {
                   <AlertTriangle className={cn(
                     "h-3.5 w-3.5",
                     (trialStatus.trialDaysLeft !== null && trialStatus.trialDaysLeft <= 3) || trialStatus.trialDaysLeft === null
-                      ? "text-red-600 dark:text-red-400" 
+                      ? "text-destructive" 
                       : trialStatus.trialDaysLeft <= 7 
-                      ? "text-yellow-600 dark:text-yellow-400"
+                      ? "text-warning"
                       : "text-primary"
                   )} />
                 </div>
@@ -651,7 +646,7 @@ const Sidebar = () => {
                       variant="outline" 
                       className={cn(
                         "text-[10px] px-1.5 py-0.5 font-semibold",
-                        planAccess.isTrial && "border-yellow-500/50 bg-yellow-500/10 text-yellow-700 dark:text-yellow-400",
+                        planAccess.isTrial && "border-warning/50 bg-warning/10 text-warning",
                         !planAccess.isTrial && planAccess.planType === 'gold' && "border-[#9CA3AF] bg-[#9CA3AF]/10 text-[#9CA3AF]",
                         !planAccess.isTrial && planAccess.planType === 'platinum' && "border-[#d4af37] bg-[#d4af37]/10 text-[#d4af37]",
                         !planAccess.isTrial && planAccess.planType === 'premium' && "border-[#38A5B2] bg-[#38A5B2]/10 text-[#38A5B2]"
@@ -689,7 +684,7 @@ const Sidebar = () => {
                     variant="outline" 
                     className={cn(
                       "text-[10px] px-1.5 py-0.5 font-semibold",
-                      planAccess.isTrial && "border-yellow-500/50 bg-yellow-500/10 text-yellow-700 dark:text-yellow-400",
+                      planAccess.isTrial && "border-warning/50 bg-warning/10 text-warning",
                       !planAccess.isTrial && planAccess.planType === 'gold' && "border-[#9CA3AF] bg-[#9CA3AF]/10 text-[#9CA3AF]",
                       !planAccess.isTrial && planAccess.planType === 'platinum' && "border-[#d4af37] bg-[#d4af37]/10 text-[#d4af37]",
                       !planAccess.isTrial && planAccess.planType === 'premium' && "border-[#38A5B2] bg-[#38A5B2]/10 text-[#38A5B2]"

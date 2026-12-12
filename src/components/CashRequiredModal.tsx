@@ -25,8 +25,8 @@ export const CashRequiredModal = ({
       <DialogContent>
         <DialogHeader>
           <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 bg-yellow-100 rounded-full">
-              <AlertCircle className="h-6 w-6 text-yellow-600" />
+            <div className="p-2 bg-warning/10 rounded-full">
+              <AlertCircle className="h-6 w-6 text-warning" />
             </div>
             <DialogTitle>Caixa Fechado</DialogTitle>
           </div>

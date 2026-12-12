@@ -221,8 +221,8 @@ export const CreditPaymentModal = ({
           )}
 
           {daysOverdue === 0 && (
-            <Alert className="bg-green-50 dark:bg-green-950 border-green-200 dark:border-green-800">
-              <AlertDescription className="text-green-800 dark:text-green-200">
+            <Alert className="bg-success/10 border-success/30">
+              <AlertDescription className="text-success">
                 Pedido vencendo hoje. Sem atraso.
               </AlertDescription>
             </Alert>

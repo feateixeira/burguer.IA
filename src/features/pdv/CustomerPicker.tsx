@@ -70,14 +70,14 @@ export function CustomerPicker({ customerPhone, setCustomerPhone, setCustomerNam
       </div>
 
       {selectedCustomer && (
-        <div className="p-2 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded">
+        <div className="p-2 bg-success/10 border border-success/30 rounded">
           <div className="flex justify-between items-center">
             <div>
-              <p className="text-sm font-medium text-green-800 dark:text-green-200">
+              <p className="text-sm font-medium text-success">
                 {selectedCustomer.name}
               </p>
               {selectedCustomer.phone && (
-                <p className="text-xs text-green-600 dark:text-green-400">{selectedCustomer.phone}</p>
+                <p className="text-xs text-success">{selectedCustomer.phone}</p>
               )}
             </div>
             {selectedCustomer.groups.length > 0 && (

@@ -20,7 +20,7 @@ export function OrderSummary({ order, fromNaBrasaSite, isFromOnlineMenu, isFromT
         <h3 className="font-semibold text-lg mb-2 flex items-center gap-2">
           Pedido #{order.order_number}
           {fromNaBrasaSite && (
-            <Badge variant="outline" className="text-xs bg-blue-50 dark:bg-blue-950/20">
+            <Badge variant="outline" className="text-xs bg-info/10">
               SITE
             </Badge>
           )}
@@ -30,12 +30,12 @@ export function OrderSummary({ order, fromNaBrasaSite, isFromOnlineMenu, isFromT
             </Badge>
           )}
           {isFromTotem && (
-            <Badge variant="outline" className="text-xs bg-orange-50 dark:bg-orange-950/20">
+            <Badge variant="outline" className="text-xs bg-primary/10">
               TOTEM
             </Badge>
           )}
           {order.is_credit_sale && (
-            <Badge variant="outline" className="text-xs bg-yellow-50 dark:bg-yellow-950/20 border-yellow-500 text-yellow-700 dark:text-yellow-300">
+            <Badge variant="outline" className="text-xs bg-warning/10 border-warning text-warning">
               <CreditCard className="h-3 w-3 mr-1" />
               FIADO
             </Badge>
@@ -95,8 +95,8 @@ export function OrderSummary({ order, fromNaBrasaSite, isFromOnlineMenu, isFromT
             <Badge 
               variant="outline"
               className={order.payment_status === "paid" 
-                ? "border-green-500 text-green-700 bg-green-50 dark:bg-green-950/20" 
-                : "border-orange-500 text-orange-700 bg-orange-50 dark:bg-orange-950/20"
+                ? "border-success text-success bg-success/10" 
+                : "border-primary text-primary bg-primary/10"
               }
             >
               {order.payment_status === "paid" ? "Pago" : "Pendente"}
@@ -108,9 +108,9 @@ export function OrderSummary({ order, fromNaBrasaSite, isFromOnlineMenu, isFromT
             )}
           </div>
           {order.rejection_reason && (
-            <div className="mt-2 p-2 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded text-xs">
-              <strong className="text-red-900 dark:text-red-100 block mb-1">Motivo da Recusa:</strong>
-              <p className="text-red-800 dark:text-red-200">{order.rejection_reason}</p>
+            <div className="mt-2 p-2 bg-destructive/10 border border-destructive/30 rounded text-xs">
+              <strong className="text-destructive block mb-1">Motivo da Recusa:</strong>
+              <p className="text-destructive">{order.rejection_reason}</p>
             </div>
           )}
           <p className="text-sm text-muted-foreground flex items-center">

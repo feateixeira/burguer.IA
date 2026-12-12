@@ -148,13 +148,13 @@ export function AdminNotificationDisplay() {
   const getTypeStyles = (type: string) => {
     switch (type) {
       case "error":
-        return "border-red-500 bg-red-50 dark:bg-red-950";
+        return "border-destructive bg-destructive/10";
       case "warning":
-        return "border-yellow-500 bg-yellow-50 dark:bg-yellow-950";
+        return "border-warning bg-warning/10";
       case "payment":
-        return "border-orange-500 bg-orange-50 dark:bg-orange-950";
+        return "border-primary bg-primary/10";
       default:
-        return "border-blue-500 bg-blue-50 dark:bg-blue-950";
+        return "border-info bg-info/10";
     }
   };
 

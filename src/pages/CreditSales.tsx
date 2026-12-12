@@ -14,11 +14,12 @@ import {
   AlertCircle,
   CheckCircle,
   Clock,
-  Phone
+  Phone,
+  HandCoins
 } from 'lucide-react';
-import Sidebar from '@/components/Sidebar';
-import { useSidebarWidth } from '@/hooks/useSidebarWidth';
 import { CreditPaymentModal } from '@/components/CreditPaymentModal';
+import { AppShell } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
 
 interface CreditOrder {
   id: string;
@@ -42,7 +43,6 @@ const CreditSales = () => {
   const [activeTab, setActiveTab] = useState<string>('pending');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const sidebarWidth = useSidebarWidth();
 
   useEffect(() => {
     loadOrders();
@@ -165,21 +165,8 @@ const CreditSales = () => {
   };
 
   return (
-    <div className="flex h-screen bg-background">
-      <Sidebar />
-      <div 
-        className="flex-1 overflow-auto"
-        style={{ marginLeft: `${sidebarWidth}px`, transition: 'margin-left 0.3s ease' }}
-      >
-        <div className="container mx-auto p-6 space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold">Vendas Fiado</h1>
-              <p className="text-muted-foreground mt-1">
-                Gerencie pedidos vendidos a prazo
-              </p>
-            </div>
-          </div>
+    <AppShell className="space-y-6">
+          <PageHeader title="Vendas fiado" description="Pedidos vendidos a prazo e seus recebimentos" icon={HandCoins} className="mb-0" />
 
           <Card>
             <CardHeader>
@@ -248,7 +235,7 @@ const CreditSales = () => {
                         const isOverdue = daysOverdue > 0 && !order.credit_received_at;
 
                         return (
-                          <Card key={order.id} className={isOverdue ? 'border-red-500' : ''}>
+                          <Card key={order.id} className={isOverdue ? 'border-destructive' : ''}>
                             <CardContent className="p-4">
                               <div className="flex items-start justify-between">
                                 <div className="flex-1">
@@ -257,7 +244,7 @@ const CreditSales = () => {
                                       Pedido {order.order_number}
                                     </span>
                                     {order.credit_received_at ? (
-                                      <Badge variant="default" className="bg-green-600">
+                                      <Badge variant="default" className="bg-success">
                                         <CheckCircle className="h-3 w-3 mr-1" />
                                         Recebido
                                       </Badge>
@@ -341,8 +328,7 @@ const CreditSales = () => {
               </Tabs>
             </CardContent>
           </Card>
-        </div>
-      </div>
+        
 
       {selectedOrderId && (
         <CreditPaymentModal
@@ -355,7 +341,7 @@ const CreditSales = () => {
           onPaymentReceived={handlePaymentReceived}
         />
       )}
-    </div>
+    </AppShell>
   );
 };
 

@@ -92,15 +92,15 @@ const BusinessInsights = ({ tenantId }: { tenantId: string | null }) => {
   const getTypeColor = (type: string) => {
     switch (type) {
       case 'weak_period':
-        return 'bg-yellow-500/10 text-yellow-600 border-yellow-500/20';
+        return 'bg-warning/10 text-warning border-warning/20';
       case 'peak_period':
-        return 'bg-green-500/10 text-green-600 border-green-500/20';
+        return 'bg-success/10 text-success border-success/20';
       case 'product_tip':
-        return 'bg-blue-500/10 text-blue-600 border-blue-500/20';
+        return 'bg-info/10 text-info border-info/20';
       case 'margin_alert':
-        return 'bg-orange-500/10 text-orange-600 border-orange-500/20';
+        return 'bg-primary/10 text-primary border-primary/20';
       case 'stock_alert':
-        return 'bg-red-500/10 text-red-600 border-red-500/20';
+        return 'bg-destructive/10 text-destructive border-destructive/20';
       default:
         return 'bg-purple-500/10 text-purple-600 border-purple-500/20';
     }

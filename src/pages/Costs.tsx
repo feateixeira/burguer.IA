@@ -1,14 +1,14 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, DollarSign, Package, TrendingUp, Calculator } from "lucide-react";
+import { DollarSign, Package, TrendingUp, Calculator } from "lucide-react";
 import { FixedCostsSection } from "@/components/costs/FixedCostsSection";
 import { IngredientsSection } from "@/components/costs/IngredientsSection";
 import { ProductCostsSection } from "@/components/costs/ProductCostsSection";
 import { CostsDashboard } from "@/components/costs/CostsDashboard";
 import { useToast } from "@/components/ui/use-toast";
+import { SectionHeader } from "@/components/layout/PageHeader";
 
 interface FixedCost {
   id: string;
@@ -124,14 +124,7 @@ const Costs = () => {
   return (
     <div className="w-full">
         <div className="w-full">
-        <div className="flex justify-between items-center mb-6">
-          <div>
-            <h1 className="text-3xl font-bold">Gestão de Custos</h1>
-            <p className="text-muted-foreground">
-              Gerencie custos fixos, variáveis e calcule preços de venda
-            </p>
-          </div>
-        </div>
+        <SectionHeader title="Custos" description="Custos fixos e variáveis e cálculo do preço de venda" />
 
         {/* Summary Cards */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">

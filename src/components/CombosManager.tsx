@@ -658,7 +658,7 @@ export default function CombosManager({ establishmentId }: CombosManagerProps) {
                       <p className="text-sm line-through text-muted-foreground">
                         R$ {calculateComboTotal(combo.combo_items).toFixed(2)}
                       </p>
-                      <p className="text-xs text-green-600 font-medium">
+                      <p className="text-xs text-success font-medium">
                         -{(
                           ((calculateComboTotal(combo.combo_items) - combo.price) /
                             calculateComboTotal(combo.combo_items)) *

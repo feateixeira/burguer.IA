@@ -295,11 +295,11 @@ export const IngredientsSection = ({ ingredients, establishmentId, onUpdate }: I
     const minStock = ingredient.min_stock_quantity ?? 0;
 
     if (stock <= 0) {
-      return { status: 'zero', label: 'Zerado', color: 'text-red-600' };
+      return { status: 'zero', label: 'Zerado', color: 'text-destructive' };
     } else if (stock <= minStock) {
-      return { status: 'low', label: 'Baixo', color: 'text-orange-600' };
+      return { status: 'low', label: 'Baixo', color: 'text-primary' };
     } else {
-      return { status: 'ok', label: 'OK', color: 'text-green-600' };
+      return { status: 'ok', label: 'OK', color: 'text-success' };
     }
   };
 
@@ -529,7 +529,7 @@ export const IngredientsSection = ({ ingredients, establishmentId, onUpdate }: I
             const minStock = ingredient.min_stock_quantity ?? 0;
 
             return (
-              <Card key={ingredient.id} className={stockStatus.status === 'zero' ? 'border-red-500' : stockStatus.status === 'low' ? 'border-orange-500' : ''}>
+              <Card key={ingredient.id} className={stockStatus.status === 'zero' ? 'border-destructive' : stockStatus.status === 'low' ? 'border-primary' : ''}>
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
@@ -537,7 +537,7 @@ export const IngredientsSection = ({ ingredients, establishmentId, onUpdate }: I
                         <h3 className="font-semibold">{ingredient.name}</h3>
                         <Badge 
                           variant={stockStatus.status === 'zero' ? 'destructive' : stockStatus.status === 'low' ? 'default' : 'secondary'}
-                          className={stockStatus.status === 'low' ? 'bg-orange-500' : ''}
+                          className={stockStatus.status === 'low' ? 'bg-primary' : ''}
                         >
                           {stockStatus.label}
                         </Badge>

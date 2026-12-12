@@ -4,18 +4,14 @@ import { SuppliersList } from "@/components/suppliers/SuppliersList";
 import { SuppliersDashboard } from "@/components/suppliers/SuppliersDashboard";
 import { SupplierOrders } from "@/components/suppliers/SupplierOrders";
 import { Package, BarChart3, ShoppingCart } from "lucide-react";
+import { SectionHeader } from "@/components/layout/PageHeader";
 
 export default function Suppliers() {
   const [activeTab, setActiveTab] = useState("dashboard");
 
   return (
     <div className="w-full space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold">Fornecedores</h1>
-          <p className="text-muted-foreground">
-            Gerencie fornecedores, pedidos e pagamentos
-          </p>
-        </div>
+        <SectionHeader title="Fornecedores" description="Fornecedores, pedidos de compra e pagamentos" className="mb-0" />
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-3">

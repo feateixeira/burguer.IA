@@ -19,7 +19,7 @@ interface ApiTabProps {
 export function ApiTab({ establishment, showApiKey, setShowApiKey, generatingApiKey, generateApiKey, copyApiKey }: ApiTabProps) {
   return (
     <TabsContent value="api" className="space-y-4">
-      <Card className="border-2 card-dense">
+      <Card className="border-2">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Key className="h-5 w-5 text-primary" />
@@ -89,21 +89,21 @@ export function ApiTab({ establishment, showApiKey, setShowApiKey, generatingApi
             </p>
           </div>
 
-          <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800">
-            <h4 className="font-semibold text-sm mb-2 text-blue-900 dark:text-blue-100">
+          <div className="p-4 rounded-lg bg-info/10 border border-info/30">
+            <h4 className="font-semibold text-sm mb-2 text-info">
               Como usar:
             </h4>
-            <ol className="text-sm space-y-1 text-blue-800 dark:text-blue-200 list-decimal list-inside">
+            <ol className="text-sm space-y-1 text-info list-decimal list-inside">
               <li>Gere uma API Key clicando no botão de atualizar</li>
-              <li>Configure seu site para enviar o header <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded">X-Estab-Key</code></li>
-              <li>Inclua também o header <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded">Idempotency-Key</code> com um UUID único</li>
+              <li>Configure seu site para enviar o header <code className="bg-info/10 px-1 rounded">X-Estab-Key</code></li>
+              <li>Inclua também o header <code className="bg-info/10 px-1 rounded">Idempotency-Key</code> com um UUID único</li>
               <li>Envie os pedidos no formato JSON especificado</li>
               <li>
                 Várias unidades no mesmo site: inclua{" "}
-                <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded">estabelecimento_slug</code>{" "}
-                no body (ex: <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded">brazlandia</code>,{" "}
-                <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded">vicente-pires</code>) ou o header{" "}
-                <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded">X-Site-Unit-Slug</code>
+                <code className="bg-info/10 px-1 rounded">estabelecimento_slug</code>{" "}
+                no body (ex: <code className="bg-info/10 px-1 rounded">brazlandia</code>,{" "}
+                <code className="bg-info/10 px-1 rounded">vicente-pires</code>) ou o header{" "}
+                <code className="bg-info/10 px-1 rounded">X-Site-Unit-Slug</code>
               </li>
             </ol>
           </div>

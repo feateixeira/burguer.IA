@@ -25,7 +25,7 @@ export function CartItems({ cart, updateQuantity, removeFromCart }: CartItemsPro
                 <p className="text-xs text-muted-foreground">
                   {item.originalPrice ? (
                     <>
-                      <span className="font-semibold text-green-700 dark:text-green-300">R$ {item.price.toFixed(2)}</span>
+                      <span className="font-semibold text-success">R$ {item.price.toFixed(2)}</span>
                       <span className="ml-2 line-through">R$ {Number(item.originalPrice).toFixed(2)}</span>
                     </>
                   ) : (
@@ -42,15 +42,15 @@ export function CartItems({ cart, updateQuantity, removeFromCart }: CartItemsPro
                   {' cada'}
                 </p>
                 {item.addons && item.addons.length > 0 && (
-                  <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
+                  <p className="text-xs text-info mt-1">
                     Adicionais: {item.addons.map(a => `${a.quantity}x ${a.name}`).join(', ')}
                   </p>
                 )}
                 {item.promotionName && (
-                  <p className="text-[10px] text-green-700 dark:text-green-300">Promoção: {item.promotionName}</p>
+                  <p className="text-[10px] text-success">Promoção: {item.promotionName}</p>
                 )}
                 {item.notes && (
-                  <p className="text-xs text-orange-600 mt-1">
+                  <p className="text-xs text-primary mt-1">
                     {item.notes}
                   </p>
                 )}

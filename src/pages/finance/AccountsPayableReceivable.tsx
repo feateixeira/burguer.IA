@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -15,7 +14,6 @@ import {
 import {
   TrendingDown,
   TrendingUp,
-  Calendar,
   DollarSign,
   CreditCard,
   Wallet,
@@ -28,7 +26,6 @@ import { format, startOfMonth, endOfMonth, isWithinInterval } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { getPaymentMethodLabel, isCardPaymentMethod } from "@/utils/paymentMethod";
 import {
-  BarChart,
   Bar,
   XAxis,
   YAxis,
@@ -37,7 +34,6 @@ import {
   Legend,
   ResponsiveContainer,
   ComposedChart,
-  Line,
 } from "recharts";
 
 interface PayableByMonth {
@@ -338,11 +334,8 @@ const AccountsPayableReceivable = () => {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h2 className="text-2xl font-bold flex items-center gap-2">
-          <Calendar className="h-6 w-6" />
-          Contas a Pagar e Receber
-        </h2>
-        <p className="text-muted-foreground mt-1">
+        <h2 className="text-lg font-semibold tracking-tight">Contas a pagar e receber</h2>
+        <p className="text-sm text-muted-foreground">
           Visão geral de pagamentos e recebimentos por mês
         </p>
       </div>
@@ -352,10 +345,10 @@ const AccountsPayableReceivable = () => {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total a Pagar</CardTitle>
-            <TrendingDown className="h-5 w-5 text-red-500" />
+            <TrendingDown className="h-5 w-5 text-destructive" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-red-600">
+            <div className="text-3xl font-bold text-destructive">
               {formatCurrencyBR(totalPayable)}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
@@ -367,10 +360,10 @@ const AccountsPayableReceivable = () => {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total a Receber</CardTitle>
-            <TrendingUp className="h-5 w-5 text-green-500" />
+            <TrendingUp className="h-5 w-5 text-success" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-green-600">
+            <div className="text-3xl font-bold text-success">
               {formatCurrencyBR(totalReceivable)}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
@@ -449,7 +442,7 @@ const AccountsPayableReceivable = () => {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <TrendingDown className="h-5 w-5 text-red-500" />
+            <TrendingDown className="h-5 w-5 text-destructive" />
             Contas a Pagar por Mês
           </CardTitle>
           <CardDescription>
@@ -475,7 +468,7 @@ const AccountsPayableReceivable = () => {
                       </p>
                     </div>
                     <div className="text-right">
-                      <div className="text-2xl font-bold text-red-600">
+                      <div className="text-2xl font-bold text-destructive">
                         {formatCurrencyBR(month.total)}
                       </div>
                     </div>
@@ -521,7 +514,7 @@ const AccountsPayableReceivable = () => {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <TrendingUp className="h-5 w-5 text-green-500" />
+                <TrendingUp className="h-5 w-5 text-success" />
                 Contas a Receber
               </CardTitle>
               <CardDescription>
@@ -563,7 +556,7 @@ const AccountsPayableReceivable = () => {
                     </p>
                   </div>
                   <div className="text-right">
-                    <div className="text-3xl font-bold text-green-600">
+                    <div className="text-3xl font-bold text-success">
                       {formatCurrencyBR(totalReceivable)}
                     </div>
                     <p className="text-sm text-muted-foreground">
@@ -632,7 +625,7 @@ const AccountsPayableReceivable = () => {
                           </p>
                         </div>
                         <div className="text-right">
-                          <div className="text-2xl font-bold text-green-600">
+                          <div className="text-2xl font-bold text-success">
                             {formatCurrencyBR(month.total)}
                           </div>
                         </div>

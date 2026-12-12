@@ -634,21 +634,21 @@ const CashRefactored = () => {
     <div className="space-y-6">
       {/* Aviso: Caixa não foi fechado */}
       {hasOpenSession && session && (
-        <Card className="border-orange-500 bg-orange-50 dark:bg-orange-950/20">
+        <Card className="border-primary bg-primary/10">
           <CardContent className="pt-6">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 text-orange-600 dark:text-orange-400 shrink-0 mt-0.5" />
+              <AlertTriangle className="h-5 w-5 text-primary shrink-0 mt-0.5" />
               <div className="flex-1">
-                <h3 className="font-semibold text-orange-900 dark:text-orange-100 mb-1">
+                <h3 className="font-semibold text-primary mb-1">
                   Caixa Aberto - Não Fechado
                 </h3>
-                <p className="text-sm text-orange-800 dark:text-orange-200 mb-3">
+                <p className="text-sm text-primary mb-3">
                   Você tem um caixa aberto desde {format(new Date(session.opened_at), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}. 
                   É importante fechar o caixa para evitar problemas futuros.
                 </p>
                 <Button
                   onClick={() => setCloseDialog(true)}
-                  className="bg-orange-600 hover:bg-orange-700 text-white"
+                  className="bg-primary hover:bg-primary/90 text-white"
                 >
                   Fechar Caixa Agora
                 </Button>
@@ -676,7 +676,7 @@ const CashRefactored = () => {
                     {format(new Date(session.opened_at), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
                   </p>
                 </div>
-                <Badge className="bg-green-500">
+                <Badge className="bg-success">
                   <CheckCircle className="h-3 w-3 mr-1" />
                   Aberto
                 </Badge>
@@ -700,7 +700,7 @@ const CashRefactored = () => {
                     <p className="text-sm text-muted-foreground">
                       Total em pedidos recusados (não entra no caixa)
                     </p>
-                    <p className="text-lg font-semibold text-red-600 dark:text-red-400">
+                    <p className="text-lg font-semibold text-destructive">
                       {formatCurrency(totals.rejected_total)}
                     </p>
                   </div>
@@ -886,7 +886,7 @@ const CashRefactored = () => {
                         </TableCell>
                         <TableCell>
                           {s.difference_amount !== null ? (
-                            <span className={s.difference_amount >= 0 ? "text-green-600" : "text-red-600"}>
+                            <span className={s.difference_amount >= 0 ? "text-success" : "text-destructive"}>
                               {s.difference_amount >= 0 ? "+" : ""}
                               {formatCurrency(s.difference_amount)}
                             </span>
@@ -986,7 +986,7 @@ const CashRefactored = () => {
                   </Badge>
                 </div>
                 {deliveryPeriodStats.unassignedOrderNumbers.length > 0 && (
-                  <p className="text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-md px-3 py-2">
+                  <p className="text-xs text-warning bg-warning/10 border border-warning/30 rounded-md px-3 py-2">
                     {deliveryPeriodStats.unassignedOrderNumbers.length} entrega(s) sem motoboy no sistema:{" "}
                     <strong>{deliveryPeriodStats.unassignedOrderNumbers.join(", ")}</strong>
                     . Aceite o pedido em Gerenciar Pedidos para atribuir motoboy automaticamente.
@@ -1097,14 +1097,14 @@ const CashRefactored = () => {
 
                 <div>
                   <Label htmlFor="closingNote">
-                    Observação <span className="text-red-500">*</span>
+                    Observação <span className="text-destructive">*</span>
                   </Label>
                   <Textarea
                     id="closingNote"
                     value={closingNote}
                     onChange={(e) => setClosingNote(e.target.value)}
                     placeholder="Informe observações sobre o fechamento do caixa (obrigatório)..."
-                    className={!closingNote.trim() ? "border-red-500" : ""}
+                    className={!closingNote.trim() ? "border-destructive" : ""}
                   />
                   <p className="text-xs text-muted-foreground mt-1">
                     A observação é obrigatória para fechamento por atendente
@@ -1241,8 +1241,8 @@ const CashRefactored = () => {
         <AlertDialogContent>
           <AlertDialogHeader>
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/20">
-                <AlertTriangle className="h-5 w-5 text-orange-600 dark:text-orange-400" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+                <AlertTriangle className="h-5 w-5 text-primary" />
               </div>
               <div>
                 <AlertDialogTitle className="text-lg">Caixa Aberto</AlertDialogTitle>
@@ -1274,7 +1274,7 @@ const CashRefactored = () => {
                   isNavigatingRef.current = false;
                 }, 100);
               }}
-              className="bg-orange-600 hover:bg-orange-700"
+              className="bg-primary hover:bg-primary/90"
             >
               Sair Mesmo Assim
             </AlertDialogAction>

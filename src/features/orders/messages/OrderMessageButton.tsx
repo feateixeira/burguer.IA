@@ -56,7 +56,7 @@ export function OrderMessageButton({ order, establishmentId, establishment, temp
           <Button
             variant="outline"
             size={size}
-            className="h-9 gap-2 border-green-600/40 text-green-700 hover:bg-green-50 hover:text-green-800 dark:text-green-400 dark:hover:bg-green-950/30"
+            className="h-9 gap-2 border-success/40 text-success hover:bg-success/10 hover:text-success"
             title={lastSent ? `Último aviso: ${KIND_LABEL[lastSent.last.kind]} às ${hhmm(lastSent.last.created_at)}` : "Enviar aviso pelo WhatsApp"}
           >
             <MessageCircle className="h-4 w-4" />
@@ -143,7 +143,7 @@ function SendDialog({
         </DialogHeader>
 
         {notReady && (
-          <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               O WhatsApp da loja não está conectado neste computador.{" "}
@@ -172,12 +172,12 @@ function SendDialog({
               {history.data.map((m) => (
                 <li key={m.id} className="flex items-center gap-2">
                   {m.status === "sent" ? (
-                    <Check className="h-3.5 w-3.5 text-green-600" />
+                    <Check className="h-3.5 w-3.5 text-success" />
                   ) : (
-                    <X className="h-3.5 w-3.5 text-red-600" />
+                    <X className="h-3.5 w-3.5 text-destructive" />
                   )}
                   <span className="tabular-nums text-muted-foreground">{hhmm(m.created_at)}</span>
-                  <span className={cn(m.status === "failed" && "text-red-600")}>
+                  <span className={cn(m.status === "failed" && "text-destructive")}>
                     {KIND_LABEL[m.kind] ?? m.kind}
                     {m.status === "failed" && m.error ? ` — ${m.error}` : ""}
                   </span>
@@ -191,7 +191,7 @@ function SendDialog({
           <Button variant="ghost" onClick={onClose} disabled={sending}>
             Cancelar
           </Button>
-          <Button onClick={send} disabled={sending || !body.trim()} className="bg-green-600 hover:bg-green-700">
+          <Button onClick={send} disabled={sending || !body.trim()} className="bg-success hover:bg-success/90">
             {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
             Enviar
           </Button>

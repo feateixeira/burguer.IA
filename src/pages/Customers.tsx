@@ -11,7 +11,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { revalidateHelpers } from "@/utils/revalidateCache";
-import { Plus, Edit, Trash2, Users, UserPlus, Crown } from "lucide-react";
+import { Edit, Trash2, Users, UserPlus, Crown } from "lucide-react";
 
 interface Customer {
   id: string;
@@ -366,7 +366,10 @@ const Customers = () => {
   return (
     <div className="w-full">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-foreground">Clientes</h1>
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">Clientes</h2>
+          <p className="text-sm text-muted-foreground">Cadastro, grupos e descontos</p>
+        </div>
             <div className="flex gap-2">
               <Dialog open={isCustomerDialogOpen} onOpenChange={setIsCustomerDialogOpen}>
                 <DialogTrigger asChild>
@@ -494,7 +497,7 @@ const Customers = () => {
                   <Card key={group.id}>
                     <CardHeader className="pb-2">
                       <CardTitle className="text-lg flex items-center">
-                        <Crown className="mr-2 h-4 w-4 text-yellow-500" />
+                        <Crown className="mr-2 h-4 w-4 text-warning" />
                         {group.name}
                       </CardTitle>
                     </CardHeader>
@@ -532,7 +535,7 @@ const Customers = () => {
                              variant="outline"
                              size="sm"
                              onClick={() => setDeleteConfirmation({type: 'group', id: group.id, name: group.name})}
-                             className="text-red-600 hover:text-red-700"
+                             className="text-destructive hover:text-destructive"
                            >
                              <Trash2 className="h-4 w-4" />
                            </Button>
@@ -621,7 +624,7 @@ const Customers = () => {
                            variant="outline"
                            size="sm"
                            onClick={() => setDeleteConfirmation({type: 'customer', id: customer.id, name: customer.name})}
-                           className="text-red-600 hover:text-red-700"
+                           className="text-destructive hover:text-destructive"
                          >
                            <Trash2 className="h-4 w-4" />
                          </Button>
@@ -670,7 +673,7 @@ const Customers = () => {
                       handleDeleteGroup(deleteConfirmation.id);
                     }
                   }}
-                  className="bg-red-600 hover:bg-red-700"
+                  className="bg-destructive hover:bg-destructive/90"
                 >
                   Excluir
                 </AlertDialogAction>

@@ -2,16 +2,15 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Send, Sparkles, Brain, TrendingUp, Package, Clock, Settings } from "lucide-react";
+import { Loader2, Send, Brain, Settings } from "lucide-react";
 import { Link } from "react-router-dom";
-import Sidebar from "@/components/Sidebar";
-import { useSidebarWidth } from "@/hooks/useSidebarWidth";
 import { usePlanAccess } from "@/hooks/usePlanAccess";
+import { AppShell } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
 
 interface Message {
   id: string;
@@ -22,7 +21,6 @@ interface Message {
 
 const Assistant = () => {
   const navigate = useNavigate();
-  const sidebarWidth = useSidebarWidth();
   const planAccess = usePlanAccess();
   const [checkingPlan, setCheckingPlan] = useState(true);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -396,44 +394,27 @@ const Assistant = () => {
   // Se já temos tenantId, renderizar normalmente (evita "piscar" ao navegar)
   if (checkingPlan && !tenantId) {
     return (
-      <div className="flex min-h-screen bg-background">
-        <Sidebar />
-        <div
-          className="flex-1 transition-all duration-300 flex items-center justify-center"
-          style={{ marginLeft: `${sidebarWidth}px` }}
-        >
+      <AppShell className="flex min-h-[70vh] items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin" />
-        </div>
-      </div>
+      </AppShell>
     );
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <Sidebar />
-      <div
-        className="flex-1 transition-all duration-300"
-        style={{ marginLeft: `${sidebarWidth}px` }}
-      >
-        <div className="container mx-auto p-4 max-w-6xl">
-      <div className="mb-6">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            <Brain className="h-6 w-6 text-primary" />
-            <h1 className="text-3xl font-bold">Assistente de Negócios IA</h1>
-            <Badge variant="secondary" className="ml-2">Gold</Badge>
-          </div>
+    <AppShell className="max-w-6xl">
+      <PageHeader
+        title={<span className="flex items-center gap-2">Assistente IA <Badge variant="secondary">Gold</Badge></span>}
+        description="Converse com a IA sobre vendas, produtos e estratégias do negócio"
+        icon={Brain}
+        actions={
           <Link to="/gold/assistant/settings">
             <Button variant="outline" size="sm">
-              <Settings className="h-4 w-4 mr-2" />
+              <Settings className="h-4 w-4" />
               Configurações
             </Button>
           </Link>
-        </div>
-        <p className="text-muted-foreground">
-          Converse com a IA sobre suas vendas, produtos e estratégias de negócio
-        </p>
-      </div>
+        }
+      />
 
       {/* Example Questions */}
       <div className="mb-4">
@@ -521,9 +502,7 @@ const Assistant = () => {
           </div>
         </CardContent>
       </Card>
-        </div>
-      </div>
-    </div>
+    </AppShell>
   );
 };
 

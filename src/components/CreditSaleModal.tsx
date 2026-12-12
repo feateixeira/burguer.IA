@@ -230,7 +230,7 @@ export const CreditSaleModal = ({
                 <span>R$ {subtotal.toFixed(2)}</span>
               </div>
               {discountAmount > 0 && (
-                <div className="flex justify-between text-green-600">
+                <div className="flex justify-between text-success">
                   <span>Desconto:</span>
                   <span>-R$ {discountAmount.toFixed(2)}</span>
                 </div>

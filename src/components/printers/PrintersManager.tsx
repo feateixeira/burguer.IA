@@ -254,7 +254,7 @@ export function PrintersManager({ establishmentId }: { establishmentId: string }
                     onClick={() => handleToggleActive(printer)}
                     title={printer.active ? 'Desativar' : 'Ativar'}
                   >
-                    <Power className={`h-4 w-4 ${printer.active ? 'text-green-500' : 'text-gray-400'}`} />
+                    <Power className={`h-4 w-4 ${printer.active ? 'text-success' : 'text-muted-foreground'}`} />
                   </Button>
                   <Button
                     variant="ghost"

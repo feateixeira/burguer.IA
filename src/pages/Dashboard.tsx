@@ -23,6 +23,7 @@ import { PerformanceMetrics } from "@/features/dashboard/PerformanceMetrics";
 import { TopTables } from "@/features/dashboard/TopTables";
 import { RecentOrders } from "@/features/dashboard/RecentOrders";
 import { QuickActions } from "@/features/dashboard/QuickActions";
+import { PeriodFilterDialog } from "@/features/dashboard/PeriodFilterDialog";
 
 const Dashboard = () => {
   const [user, setUser] = useState<any>(null);
@@ -33,6 +34,7 @@ const Dashboard = () => {
   const [monthlyTotals, setMonthlyTotals] = useState({ revenue: 0, orders: 0 });
   const [activeProductsCount, setActiveProductsCount] = useState(0);
   const [customRange, setCustomRange] = useState<{ start: string; end: string } | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [dashboardData, setDashboardData] = useState<DashboardData>(INITIAL_DASHBOARD_DATA);
   const navigate = useNavigate();
   const [showMasterSetup, setShowMasterSetup] = useState(false);
@@ -80,27 +82,6 @@ const Dashboard = () => {
     checkMaster();
   }, [establishment]);
 
-  // Expor função global para o modal do index.html
-  useEffect(() => {
-    const atualizarDashboard = (startISO: string, endISO?: string) => {
-      // Permite filtrar por 1 dia (quando startISO === endISO) ou vários dias
-      // Se não forneceu endISO, usa startISO como endISO (filtro de 1 dia)
-      const finalEndISO = endISO || startISO;
-      setCustomRange({ start: startISO, end: finalEndISO });
-      setTimeRange('custom');
-    };
-    
-    // Expor função global
-    (window as any).atualizarDashboard = atualizarDashboard;
-    (window as any).updateDashboard = atualizarDashboard;
-    
-    return () => {
-      try { 
-        delete (window as any).atualizarDashboard;
-        delete (window as any).updateDashboard;
-      } catch {}
-    };
-  }, []);
 
   // Real-time updates for orders
   // OTIMIZAÇÃO: Throttle recarregamento para evitar muitas requisições
@@ -239,7 +220,7 @@ const Dashboard = () => {
   return (
     <div className="w-full space-y-6">
         <Dialog open={showMasterSetup}>
-          <DialogContent className="form-dense">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Configurar usuário Master</DialogTitle>
             </DialogHeader>
@@ -264,13 +245,13 @@ const Dashboard = () => {
 
         {/* Trial Alert - Visível no topo */}
         {trialStatus.subscriptionType === 'trial' && (
-          <Card className="border-2 border-yellow-500/50 bg-yellow-500/10 mb-4">
+          <Card className="border-2 border-warning/50 bg-warning/10 mb-4">
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <AlertTriangle className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
+                  <AlertTriangle className="h-5 w-5 text-warning" />
                   <div>
-                    <p className="font-semibold text-yellow-900 dark:text-yellow-100">
+                    <p className="font-semibold text-warning">
                       {trialStatus.trialDaysLeft === null
                         ? 'Período de Teste Ativo'
                         : trialStatus.trialDaysLeft === 0
@@ -279,7 +260,7 @@ const Dashboard = () => {
                         ? `⚠️ Resta apenas ${trialStatus.trialDaysLeft} dia de teste!`
                         : `⚠️ Restam ${trialStatus.trialDaysLeft} dias de teste`}
                     </p>
-                    <p className="text-sm text-yellow-800 dark:text-yellow-200 mt-1">
+                    <p className="text-sm text-warning mt-1">
                       {trialStatus.trialDaysLeft === null
                         ? 'Entre em contato para contratar um plano e continuar usando o sistema.'
                         : trialStatus.trialDaysLeft === 0
@@ -307,8 +288,8 @@ const Dashboard = () => {
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Dashboard Executivo</h1>
-            <p className="text-muted-foreground">
+            <h2 className="text-lg font-semibold tracking-tight">Visão geral</h2>
+            <p className="text-sm text-muted-foreground">
               {establishment?.name || "Bem-vindo ao burguer.IA"} - Visão completa do negócio
             </p>
             {/* Indicador de período filtrado */}
@@ -350,32 +331,17 @@ const Dashboard = () => {
                 setCustomRange(null);
               }
               setTimeRange(value);
-            }} className="w-auto tabs-compact">
+            }} className="w-auto">
               <TabsList className="grid w-full grid-cols-3">
                 <TabsTrigger value="hoje">Hoje</TabsTrigger>
                 <TabsTrigger value="semana">Semana</TabsTrigger>
                 <TabsTrigger value="mes">Mês</TabsTrigger>
               </TabsList>
             </Tabs>
-            <Button 
-              id="btn-filtro" 
+            <Button
               variant="outline" 
               size="sm"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                // Tentar abrir modal usando a função global primeiro
-                if (typeof (window as any).openFilterModal === 'function') {
-                  (window as any).openFilterModal();
-                } else {
-                  // Fallback: abrir modal diretamente se a função não estiver disponível
-                  const modal = document.getElementById('modal-filtro');
-                  if (modal) {
-                    modal.classList.remove('hidden');
-                    modal.style.display = 'flex';
-                  }
-                }
-              }}
+              onClick={() => setFilterOpen(true)}
             >
               <Calendar className="h-4 w-4 mr-2" />
               Filtrar
@@ -386,6 +352,16 @@ const Dashboard = () => {
             </Button>
           </div>
         </div>
+
+        <PeriodFilterDialog
+          open={filterOpen}
+          onOpenChange={setFilterOpen}
+          initial={customRange}
+          onApply={(range) => {
+            setCustomRange(range);
+            setTimeRange('custom');
+          }}
+        />
 
         {/* KPI Cards */}
         <KpiCards

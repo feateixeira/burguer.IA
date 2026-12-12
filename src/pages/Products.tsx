@@ -24,6 +24,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { SectionHeader } from "@/components/layout/PageHeader";
 
 interface Product {
   id: string;
@@ -347,7 +348,7 @@ const Products = () => {
 
   return (
     <div className="w-full">
-      <h1 className="text-3xl font-bold text-foreground mb-6">Produtos e Combos</h1>
+      <SectionHeader title="Produtos e combos" description="Itens do cardápio, combos e adicionais" />
           
           <Tabs defaultValue="products" className="w-full">
             <TabsList className="grid w-full max-w-lg grid-cols-3">

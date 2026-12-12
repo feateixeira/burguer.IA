@@ -3,9 +3,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Phone, Check, X, RefreshCw } from "lucide-react";
+import { Phone, Check, X, RefreshCw, Ticket } from "lucide-react";
 import { toast } from "sonner";
-import Sidebar from "@/components/Sidebar";
+import { AppShell } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
 
 interface Password {
   id: string;
@@ -159,32 +160,24 @@ export default function PasswordPanel() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen">
-        <Sidebar />
-        <div className="flex-1 p-6">
-          <p>Carregando...</p>
-        </div>
-      </div>
+      <AppShell>
+        <p className="text-muted-foreground">Carregando...</p>
+      </AppShell>
     );
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <Sidebar />
-      <div className="flex-1 p-6">
-        <div className="max-w-7xl mx-auto space-y-6">
-          <div className="flex justify-between items-center">
-            <div>
-              <h1 className="text-3xl font-bold">Painel de Senhas</h1>
-              <p className="text-muted-foreground">
-                Gerencie o atendimento por senhas
-              </p>
-            </div>
-            <Button onClick={() => loadPasswords(establishmentId)}>
+    <AppShell className="space-y-6">
+          <PageHeader
+            title="Painel de senhas"
+            description="Chame, conclua ou cancele as senhas da fila"
+            icon={Ticket}
+            className="mb-0"
+            actions={<Button onClick={() => loadPasswords(establishmentId)}>
               <RefreshCw className="h-4 w-4 mr-2" />
               Atualizar
-            </Button>
-          </div>
+            </Button>}
+          />
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {passwords.map((password) => (
@@ -251,8 +244,6 @@ export default function PasswordPanel() {
               </CardContent>
             </Card>
           )}
-        </div>
-      </div>
-    </div>
+    </AppShell>
   );
 }

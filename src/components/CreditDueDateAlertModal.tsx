@@ -43,7 +43,7 @@ export const CreditDueDateAlertModal = ({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <AlertCircle className="h-5 w-5 text-yellow-500" />
+            <AlertCircle className="h-5 w-5 text-warning" />
             Pedidos Fiado Vencendo Hoje
           </DialogTitle>
           <DialogDescription>
@@ -51,9 +51,9 @@ export const CreditDueDateAlertModal = ({
           </DialogDescription>
         </DialogHeader>
 
-        <Alert className="bg-yellow-50 dark:bg-yellow-950 border-yellow-200 dark:border-yellow-800">
-          <AlertCircle className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
-          <AlertDescription className="text-yellow-800 dark:text-yellow-200">
+        <Alert className="bg-warning/10 border-warning/30">
+          <AlertCircle className="h-4 w-4 text-warning" />
+          <AlertDescription className="text-warning">
             <strong>Atenção!</strong> Você tem {orders.length} {orders.length === 1 ? 'pedido fiado' : 'pedidos fiado'} vencendo hoje.
             Acesse a página de Vendas Fiado para receber os pagamentos.
           </AlertDescription>
@@ -69,7 +69,7 @@ export const CreditDueDateAlertModal = ({
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-2">
                     <span className="font-semibold">Pedido {order.order_number}</span>
-                    <Badge variant="outline" className="bg-yellow-100 dark:bg-yellow-900">
+                    <Badge variant="outline" className="bg-warning/10">
                       <Calendar className="h-3 w-3 mr-1" />
                       Vence Hoje
                     </Badge>

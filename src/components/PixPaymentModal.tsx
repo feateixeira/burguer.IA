@@ -241,9 +241,9 @@ export const PixPaymentModal = ({ open, onClose, orderId, amount, onPaymentConfi
               </AlertDescription>
             </Alert>
           ) : paymentStatus === 'paid' ? (
-            <Alert className="bg-green-50 border-green-200">
-              <CheckCircle className="h-4 w-4 text-green-600" />
-              <AlertDescription className="text-green-800">
+            <Alert className="bg-success/10 border-success/30">
+              <CheckCircle className="h-4 w-4 text-success" />
+              <AlertDescription className="text-success">
                 Pagamento confirmado com sucesso!
               </AlertDescription>
             </Alert>

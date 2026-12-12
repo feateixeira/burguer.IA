@@ -9,12 +9,11 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Loader2, ArrowLeft, Save } from "lucide-react";
 import { Link } from "react-router-dom";
-import Sidebar from "@/components/Sidebar";
-import { useSidebarWidth } from "@/hooks/useSidebarWidth";
+import { AppShell } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
 
 const AssistantSettings = () => {
   const navigate = useNavigate();
-  const sidebarWidth = useSidebarWidth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [tenantId, setTenantId] = useState<string | null>(null);
@@ -121,38 +120,21 @@ const AssistantSettings = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen bg-background">
-        <Sidebar />
-        <div
-          className="flex-1 transition-all duration-300 flex items-center justify-center"
-          style={{ marginLeft: `${sidebarWidth}px` }}
-        >
+      <AppShell className="flex min-h-[70vh] items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin" />
-        </div>
-      </div>
+      </AppShell>
     );
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <Sidebar />
-      <div
-        className="flex-1 transition-all duration-300"
-        style={{ marginLeft: `${sidebarWidth}px` }}
-      >
-        <div className="container mx-auto p-4 max-w-4xl">
-      <div className="mb-6">
-        <Link to="/gold/assistant">
-          <Button variant="ghost" size="sm" className="mb-4">
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Voltar ao Assistente
-          </Button>
-        </Link>
-        <h1 className="text-3xl font-bold">Configurações do Assistente IA</h1>
-        <p className="text-muted-foreground">
-          Configure suas preferências e metas para o assistente
-        </p>
-      </div>
+    <AppShell className="max-w-4xl">
+      <Link to="/gold/assistant">
+        <Button variant="ghost" size="sm" className="mb-3 -ml-2">
+          <ArrowLeft className="h-4 w-4" />
+          Voltar ao Assistente
+        </Button>
+      </Link>
+      <PageHeader title="Configurações do Assistente IA" description="Preferências e metas usadas nas respostas" />
 
       <Card>
         <CardHeader>
@@ -237,9 +219,7 @@ const AssistantSettings = () => {
           </p>
         </CardContent>
       </Card>
-        </div>
-      </div>
-    </div>
+    </AppShell>
   );
 };
 

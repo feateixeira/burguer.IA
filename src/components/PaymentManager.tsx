@@ -61,8 +61,8 @@ const planIcons: Record<string, any> = {
 };
 
 const planColors: Record<string, string> = {
-  gold: 'from-yellow-500 to-orange-500',
-  platinum: 'from-blue-500 to-purple-500',
+  gold: 'from-warning to-primary',
+  platinum: 'from-info to-purple-500',
   premium: 'from-purple-600 to-pink-600'
 };
 
@@ -152,11 +152,11 @@ export function PaymentManager() {
   const getStatusBadge = (status: string | null) => {
     switch (status) {
       case 'paid':
-        return <Badge className="bg-green-500">Pago</Badge>;
+        return <Badge className="bg-success">Pago</Badge>;
       case 'pending':
-        return <Badge className="bg-yellow-500">Pendente</Badge>;
+        return <Badge className="bg-warning">Pendente</Badge>;
       case 'overdue':
-        return <Badge className="bg-red-500">Atrasado</Badge>;
+        return <Badge className="bg-destructive">Atrasado</Badge>;
       default:
         return <Badge variant="outline">N/A</Badge>;
     }
@@ -313,14 +313,14 @@ export function PaymentManager() {
 
           {/* Informações Adicionais */}
           {profile?.subscription_type === 'monthly' && (
-            <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+            <div className="bg-info/10 border border-info/30 rounded-lg p-4">
               <div className="flex items-start gap-3">
-                <AlertCircle className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5" />
+                <AlertCircle className="h-5 w-5 text-info mt-0.5" />
                 <div className="flex-1">
-                  <p className="text-sm font-medium text-blue-900 dark:text-blue-100">
+                  <p className="text-sm font-medium text-info">
                     Lembrete de Pagamento
                   </p>
-                  <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">
+                  <p className="text-sm text-info mt-1">
                     Você receberá um alerta no dia 05 de cada mês com o valor proporcional ao seu plano.
                     {profile.plan_amount && (
                       <span className="font-semibold"> Valor atual: R$ {profile.plan_amount.toFixed(2)}/mês</span>
@@ -396,7 +396,7 @@ export function PaymentManager() {
                   {/* Badge de Upgrade Recomendado */}
                   {isUpgrade && !isCurrentPlan && (
                     <div className="absolute top-2 right-2">
-                      <Badge className="bg-green-500 text-white animate-pulse">
+                      <Badge className="bg-success text-white animate-pulse">
                         <TrendingUp className="h-3 w-3 mr-1" />
                         Upgrade
                       </Badge>
@@ -425,7 +425,7 @@ export function PaymentManager() {
                     <ul className="space-y-2 mb-4">
                       {planFeatures[planType].map((feature, index) => (
                         <li key={index} className="flex items-start gap-2 text-sm">
-                          <Check className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+                          <Check className="h-4 w-4 text-success mt-0.5 flex-shrink-0" />
                           <span className="text-muted-foreground">{feature}</span>
                         </li>
                       ))}

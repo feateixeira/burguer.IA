@@ -19,7 +19,7 @@ interface EstablishmentTabProps {
 export function EstablishmentTab({ profile, establishment, saving, setActiveTab, handleEstablishmentSubmit }: EstablishmentTabProps) {
   return (
     <TabsContent value="establishment" className="space-y-4">
-      <Card className="border-2 card-dense">
+      <Card className="border-2">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Building className="h-5 w-5 text-primary" />
@@ -186,7 +186,7 @@ export function EstablishmentTab({ profile, establishment, saving, setActiveTab,
                       {establishment?.pix_key_value ? (
                         <span className="text-foreground"> Chave atual: <strong>{establishment.pix_key_value}</strong></span>
                       ) : (
-                        <span className="text-orange-600 dark:text-orange-400"> Configure sua chave PIX na aba PIX.</span>
+                        <span className="text-primary"> Configure sua chave PIX na aba PIX.</span>
                       )}
                     </p>
                     <Button

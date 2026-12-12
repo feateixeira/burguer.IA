@@ -5,12 +5,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Menu as MenuIcon, Lock, ArrowLeft, Copy, Check, ExternalLink, QrCode, Globe, AlertTriangle, Clock, Settings, Palette, Image as ImageIcon, X } from "lucide-react";
+import { Menu as MenuIcon, Lock, ArrowLeft, Copy, Check, ExternalLink, QrCode, Globe, AlertTriangle, Clock, Palette, Image as ImageIcon, X } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useNavigate } from "react-router-dom";
-import Sidebar from "@/components/Sidebar";
-import { useSidebarWidth } from "@/hooks/useSidebarWidth";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +19,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import QRCodeLib from "qrcode";
 import { isNaBrasaName, isSystemAdmin } from "@/lib/tenant";
+import { AppShell } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
 
 const Menu = () => {
   const [loading, setLoading] = useState(true);
@@ -34,8 +34,6 @@ const Menu = () => {
   const [menuOnlineEnabled, setMenuOnlineEnabled] = useState<boolean>(true);
   const [hasBusinessHours, setHasBusinessHours] = useState<boolean>(false);
   const navigate = useNavigate();
-  const sidebarWidth = useSidebarWidth();
-  const [isDesktop, setIsDesktop] = useState(false);
   
   // Menu customization state
   const [menuCustomization, setMenuCustomization] = useState({
@@ -54,12 +52,6 @@ const Menu = () => {
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [imageUrl, setImageUrl] = useState("");
 
-  useEffect(() => {
-    const checkDesktop = () => setIsDesktop(window.innerWidth >= 1024);
-    checkDesktop();
-    window.addEventListener('resize', checkDesktop);
-    return () => window.removeEventListener('resize', checkDesktop);
-  }, []);
 
   useEffect(() => {
     checkAccess();
@@ -315,27 +307,12 @@ const Menu = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background">
-        <Sidebar />
-        <main 
-          className="transition-all duration-300 ease-in-out"
-          style={{
-            marginLeft: isDesktop ? `${sidebarWidth}px` : '0px',
-            padding: '1.5rem',
-            minHeight: '100vh',
-            height: '100vh',
-            overflowY: 'auto',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}
-        >
+      <AppShell className="flex min-h-[70vh] items-center justify-center">
           <div className="text-center">
             <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary"></div>
             <p className="mt-4 text-muted-foreground">Carregando...</p>
           </div>
-        </main>
-      </div>
+      </AppShell>
     );
   }
 
@@ -416,25 +393,8 @@ const Menu = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <Sidebar />
-      
-      <main 
-        className="space-y-6 transition-all duration-300 ease-in-out"
-        style={{
-          marginLeft: isDesktop ? `${sidebarWidth}px` : '0px',
-          padding: '1.5rem',
-          minHeight: '100vh',
-          height: '100vh',
-          overflowY: 'auto'
-        }}
-      >
-        <div className="w-full">
-          <h1 className="text-3xl font-bold text-foreground mb-6">Cardápio Online</h1>
-          
-          <p className="text-muted-foreground mb-6">
-            Compartilhe seu cardápio digital com seus clientes e receba pedidos online.
-          </p>
+    <AppShell>
+          <PageHeader title="Cardápio online" description="Compartilhe seu cardápio digital e receba pedidos online" icon={MenuIcon} />
 
           <Card className={isDisabled ? "opacity-60 pointer-events-none" : ""}>
             <CardHeader>
@@ -559,7 +519,7 @@ const Menu = () => {
                               title="Copiar link"
                             >
                               {copied ? (
-                                <Check className="h-4 w-4 text-green-600" />
+                                <Check className="h-4 w-4 text-success" />
                               ) : (
                                 <Copy className="h-4 w-4" />
                               )}
@@ -668,8 +628,7 @@ const Menu = () => {
               )}
             </CardContent>
           </Card>
-        </div>
-      </main>
+
 
       {/* QR Code Dialog */}
       <Dialog open={showQrCode} onOpenChange={setShowQrCode}>
@@ -808,7 +767,7 @@ const Menu = () => {
                   />
                 </div>
                 {menuCustomization.backgroundImage && menuCustomization.backgroundColorTransparent && (
-                  <p className="text-xs text-amber-600 dark:text-amber-400">
+                  <p className="text-xs text-warning">
                     ⚠️ A cor de fundo está transparente. Desative a transparência na aba "Fundo" para editar a cor.
                   </p>
                 )}
@@ -1044,7 +1003,7 @@ const Menu = () => {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </AppShell>
   );
 };
 

@@ -573,7 +573,7 @@ export const TeamUserProvider: React.FC<{ children: React.ReactNode }> = ({ chil
               </div>
 
               {masterError && (
-                <div className="text-xs text-red-600 font-medium text-center bg-red-50 dark:bg-red-900/20 p-2 rounded">
+                <div className="text-xs text-destructive font-medium text-center bg-destructive/10 p-2 rounded">
                   {masterError}
                 </div>
               )}
@@ -709,7 +709,7 @@ export const TeamUserProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                   }}
                 />
                 {pinError && (
-                  <div className="text-xs text-red-600 font-medium text-center">{pinError}</div>
+                  <div className="text-xs text-destructive font-medium text-center">{pinError}</div>
                 )}
               </div>
             )}

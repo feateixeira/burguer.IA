@@ -4,17 +4,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Settings as SettingsIcon, Building, Shield, Printer, CreditCard, Key, Users, Truck, Clock, Wallet } from "lucide-react";
 import { useConfirm } from "@/hooks/useConfirm";
-import Sidebar from "@/components/Sidebar";
 import { PrintersManager } from "@/components/printers/PrintersManager";
 import { PrinterRouting } from "@/components/printers/PrinterRouting";
 import { PixConfig } from "@/components/PixConfig";
 import { DeliveryBoysManager } from "@/components/delivery/DeliveryBoysManager";
 import { useTeamUser } from "@/components/TeamUserProvider";
-import { useSidebarWidth } from "@/hooks/useSidebarWidth";
 import { BusinessHoursConfig } from "@/components/BusinessHoursConfig";
 import { PaymentManager } from "@/components/PaymentManager";
 import { useSearchParams } from "react-router-dom";
-import { cn } from "@/lib/utils";
 import { isNaBrasaName, isSystemAdmin } from "@/lib/tenant";
 import type { Establishment, Profile, TeamRole } from "@/features/settings/types";
 import { TeamTab } from "@/features/settings/TeamTab";
@@ -22,6 +19,9 @@ import { EstablishmentTab } from "@/features/settings/EstablishmentTab";
 import { ApiTab } from "@/features/settings/ApiTab";
 import { SecurityTab } from "@/features/settings/SecurityTab";
 import { ForceMasterDialog } from "@/features/settings/ForceMasterDialog";
+import { AppShell } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { TabNav } from "@/components/layout/SubNav";
 
 
 const Settings = () => {
@@ -46,8 +46,6 @@ const Settings = () => {
   const [showMemberForm, setShowMemberForm] = useState(false);
   const [memberFormStep, setMemberFormStep] = useState(0); // etapas: 0-início, 1-nome, 2-função, 3-pin
   const { setTeamUser } = useTeamUser();
-  const sidebarWidth = useSidebarWidth();
-  const [isDesktop, setIsDesktop] = useState(false);
   const [isNaBrasa, setIsNaBrasa] = useState(false);
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'establishment');
@@ -59,12 +57,6 @@ const Settings = () => {
     }
   }, [searchParams]);
 
-  useEffect(() => {
-    const checkDesktop = () => setIsDesktop(window.innerWidth >= 1024);
-    checkDesktop();
-    window.addEventListener('resize', checkDesktop);
-    return () => window.removeEventListener('resize', checkDesktop);
-  }, []);
 
   useEffect(() => {
     loadData();
@@ -401,149 +393,30 @@ const Settings = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/20">
-      <Sidebar />
-        
-        <main 
-          className="transition-all duration-300 ease-in-out"
-          style={{
-            marginLeft: isDesktop ? `${sidebarWidth}px` : '0px',
-            padding: '1.5rem',
-            minHeight: '100vh',
-            height: '100vh',
-            overflowY: 'auto'
-          }}
-        >
-          <div className="w-full">
-            {/* Header */}
-            <div className="mb-8">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 rounded-lg bg-primary/10">
-                  <SettingsIcon className="h-6 w-6 text-primary" />
-                </div>
-                <h1 className="text-3xl font-bold text-foreground">Configurações</h1>
-              </div>
-              <p className="text-muted-foreground ml-[52px]">
-                Gerencie seu perfil, estabelecimento e configurações de segurança
-              </p>
-            </div>
+    <AppShell>
+          <PageHeader
+            title="Configurações"
+            description="Loja, equipe, impressoras, pagamentos, entrega e segurança"
+            icon={SettingsIcon}
+          />
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-            <div className="mb-6 flex gap-2 border-b overflow-x-auto">
-              <button
-                onClick={() => setActiveTab('establishment')}
-                className={cn(
-                  "flex items-center gap-2 px-4 py-3 border-b-2 transition-colors whitespace-nowrap",
-                  activeTab === 'establishment'
-                    ? "border-primary text-primary font-medium"
-                    : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-                )}
-              >
-                <Building className="h-4 w-4" />
-                <span className="hidden lg:inline">Estabelecimento</span>
-              </button>
-              {/* Aba API apenas para Na Brasa */}
-              {isNaBrasa && (
-                <button
-                  onClick={() => setActiveTab('api')}
-                  className={cn(
-                    "flex items-center gap-2 px-4 py-3 border-b-2 transition-colors whitespace-nowrap",
-                    activeTab === 'api'
-                      ? "border-primary text-primary font-medium"
-                      : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-                  )}
-                >
-                  <Key className="h-4 w-4" />
-                  <span className="hidden lg:inline">API</span>
-                </button>
-              )}
-              <button
-                onClick={() => setActiveTab('hours')}
-                className={cn(
-                  "flex items-center gap-2 px-4 py-3 border-b-2 transition-colors whitespace-nowrap",
-                  activeTab === 'hours'
-                    ? "border-primary text-primary font-medium"
-                    : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-                )}
-              >
-                <Clock className="h-4 w-4" />
-                <span className="hidden lg:inline">Horários</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('printers')}
-                className={cn(
-                  "flex items-center gap-2 px-4 py-3 border-b-2 transition-colors whitespace-nowrap",
-                  activeTab === 'printers'
-                    ? "border-primary text-primary font-medium"
-                    : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-                )}
-              >
-                <Printer className="h-4 w-4" />
-                <span className="hidden lg:inline">Impressoras</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('payment')}
-                className={cn(
-                  "flex items-center gap-2 px-4 py-3 border-b-2 transition-colors whitespace-nowrap",
-                  activeTab === 'payment'
-                    ? "border-primary text-primary font-medium"
-                    : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-                )}
-              >
-                <Wallet className="h-4 w-4" />
-                <span>Pagamento</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('pix')}
-                className={cn(
-                  "flex items-center gap-2 px-4 py-3 border-b-2 transition-colors whitespace-nowrap",
-                  activeTab === 'pix'
-                    ? "border-primary text-primary font-medium"
-                    : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-                )}
-              >
-                <CreditCard className="h-4 w-4" />
-                <span className="hidden lg:inline">PIX</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('delivery')}
-                className={cn(
-                  "flex items-center gap-2 px-4 py-3 border-b-2 transition-colors whitespace-nowrap",
-                  activeTab === 'delivery'
-                    ? "border-primary text-primary font-medium"
-                    : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-                )}
-              >
-                <Truck className="h-4 w-4" />
-                <span className="hidden lg:inline">Delivery</span>
-              </button>
-              {(userRole === 'master' || userRole === 'admin') && (
-                <button
-                  onClick={() => setActiveTab('team')}
-                  className={cn(
-                    "flex items-center gap-2 px-4 py-3 border-b-2 transition-colors whitespace-nowrap",
-                    activeTab === 'team'
-                      ? "border-primary text-primary font-medium"
-                      : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-                  )}
-                >
-                  <Users className="h-4 w-4" />
-                  <span className="hidden lg:inline">Gerenciar Equipe</span>
-                </button>
-              )}
-              <button
-                onClick={() => setActiveTab('security')}
-                className={cn(
-                  "flex items-center gap-2 px-4 py-3 border-b-2 transition-colors whitespace-nowrap",
-                  activeTab === 'security'
-                    ? "border-primary text-primary font-medium"
-                    : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-                )}
-              >
-                <Shield className="h-4 w-4" />
-                <span className="hidden lg:inline">Segurança</span>
-              </button>
-            </div>
+            <TabNav
+              value={activeTab}
+              onChange={setActiveTab}
+              items={[
+                { value: "establishment", name: "Estabelecimento", icon: Building },
+                ...(isNaBrasa ? [{ value: "api", name: "API", icon: Key }] : []),
+                { value: "hours", name: "Horários", icon: Clock },
+                { value: "printers", name: "Impressoras", icon: Printer },
+                { value: "payment", name: "Pagamento", icon: Wallet },
+                { value: "pix", name: "PIX", icon: CreditCard },
+                { value: "delivery", name: "Entrega", icon: Truck },
+                ...(userRole === "master" || userRole === "admin" ? [{ value: "team", name: "Equipe", icon: Users }] : []),
+                { value: "security", name: "Segurança", icon: Shield },
+              ]}
+            />
+
             {/* Team Management Tab */}
             {(userRole === 'master' || userRole === 'admin') && (
               <TeamTab
@@ -651,9 +524,7 @@ const Settings = () => {
             setMemberPin={setMemberPin}
             createMember={createMember}
           />
-        </div>
-      </main>
-    </div>
+    </AppShell>
   );
 };
 

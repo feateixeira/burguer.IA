@@ -685,9 +685,9 @@ export default function Admin() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'active':
-        return <Badge className="bg-green-500">Ativo</Badge>;
+        return <Badge className="bg-success">Ativo</Badge>;
       case 'blocked':
-        return <Badge className="bg-red-500">Bloqueado</Badge>;
+        return <Badge className="bg-destructive">Bloqueado</Badge>;
       case 'cancelled':
         return <Badge className="bg-gray-500">Cancelado</Badge>;
       default:
@@ -743,19 +743,19 @@ export default function Admin() {
             </div>
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Receita Total Mensal</p>
-              <p className="text-2xl font-bold text-green-600">
+              <p className="text-2xl font-bold text-success">
                 R$ {financialStats.totalRevenue.toFixed(2).replace('.', ',')}
               </p>
             </div>
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Pagamentos Pendentes</p>
-              <p className="text-2xl font-bold text-yellow-600">
+              <p className="text-2xl font-bold text-warning">
                 {financialStats.pendingPayments}
               </p>
             </div>
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Pagamentos Atrasados</p>
-              <p className="text-2xl font-bold text-red-600">
+              <p className="text-2xl font-bold text-destructive">
                 {financialStats.overduePayments}
               </p>
             </div>
@@ -782,7 +782,7 @@ export default function Admin() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">
+            <div className="text-2xl font-bold text-success">
               {users.filter(u => u.status === 'active').length}
             </div>
           </CardContent>
@@ -794,7 +794,7 @@ export default function Admin() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">
+            <div className="text-2xl font-bold text-destructive">
               {users.filter(u => u.status === 'blocked').length}
             </div>
           </CardContent>
@@ -806,7 +806,7 @@ export default function Admin() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-gray-600">
+            <div className="text-2xl font-bold text-muted-foreground">
               {users.filter(u => u.status === 'cancelled').length}
             </div>
           </CardContent>
@@ -967,9 +967,9 @@ export default function Admin() {
                       )}
                       {user.subscription_type === 'monthly' && (
                         <div className="text-xs text-muted-foreground">
-                          {user.payment_status === 'paid' && <span className="text-green-600">✓ Pago</span>}
-                          {user.payment_status === 'pending' && <span className="text-yellow-600">⏳ Pendente</span>}
-                          {user.payment_status === 'overdue' && <span className="text-red-600">⚠ Atrasado</span>}
+                          {user.payment_status === 'paid' && <span className="text-success">✓ Pago</span>}
+                          {user.payment_status === 'pending' && <span className="text-warning">⏳ Pendente</span>}
+                          {user.payment_status === 'overdue' && <span className="text-destructive">⚠ Atrasado</span>}
                           {user.next_payment_date && (
                             <div>Próximo: {new Date(user.next_payment_date).toLocaleDateString('pt-BR')}</div>
                           )}
@@ -993,20 +993,20 @@ export default function Admin() {
                                 const isExpired = nowDateOnly > trialEndDateOnly;
                                 
                                 if (isExpired) {
-                                  return <div className="text-red-600 font-semibold">⚠️ Expirado</div>;
+                                  return <div className="text-destructive font-semibold">⚠️ Expirado</div>;
                                 } else if (daysLeft === 0) {
-                                  return <div className="text-orange-600 font-semibold">⚠️ Último dia!</div>;
+                                  return <div className="text-primary font-semibold">⚠️ Último dia!</div>;
                                 } else if (daysLeft <= 3) {
-                                  return <div className="text-red-600 font-semibold">⚠️ {daysLeft} {daysLeft === 1 ? 'dia restante' : 'dias restantes'}</div>;
+                                  return <div className="text-destructive font-semibold">⚠️ {daysLeft} {daysLeft === 1 ? 'dia restante' : 'dias restantes'}</div>;
                                 } else if (daysLeft <= 7) {
-                                  return <div className="text-yellow-600 font-semibold">⚠️ {daysLeft} dias restantes</div>;
+                                  return <div className="text-warning font-semibold">⚠️ {daysLeft} dias restantes</div>;
                                 } else {
-                                  return <div className="text-green-600">{daysLeft} dias restantes</div>;
+                                  return <div className="text-success">{daysLeft} dias restantes</div>;
                                 }
                               })()}
                             </>
                           ) : (
-                            <div className="text-orange-600 font-semibold">
+                            <div className="text-primary font-semibold">
                               ⚠️ Sem data de término definida
                             </div>
                           )}
@@ -1110,7 +1110,7 @@ export default function Admin() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className={user.payment_status === 'paid' ? 'bg-green-50 border-green-500' : ''}
+                                className={user.payment_status === 'paid' ? 'bg-success/10 border-success' : ''}
                                 onClick={() => handleMarkPaymentAsPaid(user.id)}
                               >
                                 <CreditCard className="h-4 w-4" />

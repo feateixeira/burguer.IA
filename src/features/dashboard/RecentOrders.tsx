@@ -84,21 +84,21 @@ export function RecentOrders({ dashboardData, navigate }: RecentOrdersProps) {
           <div className="space-y-4">
             <div className="flex items-center justify-between p-3 border rounded-lg">
               <div className="flex items-center space-x-3">
-                <DollarSign className="h-5 w-5 text-green-500" />
+                <DollarSign className="h-5 w-5 text-success" />
                 <span className="text-sm">Faturamento Total</span>
               </div>
               <span className="font-medium">R$ {formatCurrency(dashboardData.totalRevenue)}</span>
             </div>
             <div className="flex items-center justify-between p-3 border rounded-lg">
               <div className="flex items-center space-x-3">
-                <ShoppingCart className="h-5 w-5 text-blue-500" />
+                <ShoppingCart className="h-5 w-5 text-info" />
                 <span className="text-sm">Total de Pedidos</span>
               </div>
               <span className="font-medium">{formatNumber(dashboardData.totalOrders)}</span>
             </div>
             <div className="flex items-center justify-between p-3 border rounded-lg">
               <div className="flex items-center space-x-3">
-                <Target className="h-5 w-5 text-orange-500" />
+                <Target className="h-5 w-5 text-primary" />
                 <span className="text-sm">Ticket Médio</span>
               </div>
               <span className="font-medium">R$ {formatCurrency(dashboardData.averageTicket)}</span>

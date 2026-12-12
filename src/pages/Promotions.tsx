@@ -431,11 +431,8 @@ export default function Promotions() {
     <div className="w-full space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <Tag className="h-8 w-8" />
-            Promoções
-          </h1>
-          <p className="text-muted-foreground">
+          <h2 className="text-lg font-semibold tracking-tight">Promoções</h2>
+          <p className="text-sm text-muted-foreground">
             Crie promoções programadas por produto, categoria ou globais
           </p>
         </div>

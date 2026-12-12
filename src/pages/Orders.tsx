@@ -37,11 +37,10 @@ import {
   AlertCircle,
   MoreVertical,
   CheckCircle2 as CheckCircleIcon,
+  ClipboardList,
 } from "lucide-react";
-import Sidebar from "@/components/Sidebar";
 import { printNonFiscalReceipt, type NonFiscalReceiptData } from "@/utils/receiptPrinter";
 import { resolveOrderItemDisplayName } from "@/utils/orderItemDisplay";
-import { useSidebarWidth } from "@/hooks/useSidebarWidth";
 import { useCashSession } from "@/hooks/useCashSession";
 import { phoneMask } from "@/utils/phoneNormalizer";
 import {
@@ -108,6 +107,8 @@ import { formatCurrencyBR } from "@/features/orders/receiptText";
 import type { Order } from "@/features/orders/types";
 import { OrderSummary } from "@/features/orders/OrderSummary";
 import { OrderDetailsContent } from "@/features/orders/OrderDetailsContent";
+import { AppShell } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
 
 
 const Orders = () => {
@@ -154,18 +155,10 @@ const Orders = () => {
     useState<Order | null>(null);
   const [autoAcceptOrders, setAutoAcceptOrders] = useState(false);
   const navigate = useNavigate();
-  const sidebarWidth = useSidebarWidth();
-  const [isDesktop, setIsDesktop] = useState(false);
    
   // Verificar se o caixa está aberto
   const { hasOpenSession, loading: cashLoading } = useCashSession(establishment?.id || null);
 
-  useEffect(() => {
-    const checkDesktop = () => setIsDesktop(window.innerWidth >= 1024);
-    checkDesktop();
-    window.addEventListener('resize', checkDesktop);
-    return () => window.removeEventListener('resize', checkDesktop);
-  }, []);
 
   useEffect(() => {
     checkAuth();
@@ -1172,27 +1165,16 @@ const Orders = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Sidebar />
-      
-      <main 
-        className="transition-all duration-300 ease-in-out"
-        style={{
-          marginLeft: isDesktop ? `${sidebarWidth}px` : '0px',
-          padding: '1.5rem',
-          minHeight: '100vh',
-          height: '100vh',
-          overflowY: 'auto'
-        }}
-      >
-        <div className="w-full">
-          <div className="flex justify-between items-center mb-6">
-            <h1 className="text-3xl font-bold text-foreground">Gerenciar Pedidos</h1>
-            <div className="flex flex-wrap items-center gap-4">
+    <AppShell>
+          <PageHeader
+            title="Pedidos"
+            description="Acompanhe, aceite e despache os pedidos do balcão, do site e do totem"
+            icon={ClipboardList}
+            actions={<>
               <div
                 className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${
                   autoAcceptOrders
-                    ? "border-[#f97316] bg-[#fff7ed] dark:bg-orange-950/20"
+                    ? "border-primary/60 bg-primary/5"
                     : "border-border bg-muted/40"
                 }`}
               >
@@ -1219,11 +1201,11 @@ const Orders = () => {
                   placeholder="Buscar pedidos..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 w-64"
+                  className="pl-9 w-64"
                 />
               </div>
-            </div>
-          </div>
+            </>}
+          />
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
             <TabsList className={`grid w-full ${isNaBrasa ? 'grid-cols-6' : 'grid-cols-5'}`}>
@@ -1376,7 +1358,7 @@ const Orders = () => {
                   </div>
                 </Card>
               )}
-              
+
               {/* Contador de pedidos filtrados */}
               {filteredOrders.length > 0 && (
                 <Card className="p-4">
@@ -1402,7 +1384,7 @@ const Orders = () => {
                         <span className="font-medium text-muted-foreground">
                           Total em pedidos recusados
                         </span>
-                        <span className="font-semibold text-red-600 dark:text-red-400">
+                        <span className="font-semibold text-destructive">
                           {formatCurrencyBR(rejectedOrdersTotal)}
                         </span>
                       </div>
@@ -1447,7 +1429,7 @@ const Orders = () => {
                           const isOverdue = daysOverdue > 0;
                           
                           return (
-                            <Card key={order.id} className={`p-4 ${isOverdue ? 'border-red-500 bg-red-50 dark:bg-red-950/20' : ''}`}>
+                            <Card key={order.id} className={`p-4 ${isOverdue ? 'border-destructive bg-destructive/10' : ''}`}>
                               <div className="flex items-start justify-between">
                                 <div className="flex-1">
                                   <div className="flex items-center gap-2 mb-2">
@@ -1459,7 +1441,7 @@ const Orders = () => {
                                       </Badge>
                                     )}
                                     {!isOverdue && dueDateOnly && dueDateOnly.getTime() === today.getTime() && (
-                                      <Badge variant="outline" className="bg-yellow-100 dark:bg-yellow-900">
+                                      <Badge variant="outline" className="bg-warning/10">
                                         <Calendar className="h-3 w-3 mr-1" />
                                         Vence hoje
                                       </Badge>
@@ -1483,7 +1465,7 @@ const Orders = () => {
                                     </div>
                                     <div>
                                       <Label className="text-muted-foreground">Status</Label>
-                                      <p className="font-medium text-yellow-600 dark:text-yellow-400">
+                                      <p className="font-medium text-warning">
                                         Aguardando Recebimento
                                       </p>
                                     </div>
@@ -1571,14 +1553,14 @@ const Orders = () => {
                           <div className="flex flex-wrap items-center justify-end gap-2 max-w-full">
                             <TooltipProvider>
                               {/* Botões principais - ações mais importantes visíveis */}
-                              
+
                               {/* Para pedidos do site Na Brasa: Botão principal "Alterar Pagamento" */}
                               {fromNaBrasaSite && (
                                 <Button 
                                   variant="default" 
                                   size="sm"
                                   onClick={() => openPaymentMethodModal(order)}
-                                  className="h-9 px-4 bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white shadow-md hover:shadow-lg transition-all"
+                                  className="h-9 px-4 bg-success hover:bg-success/90 text-white shadow-md hover:shadow-lg transition-all"
                                 >
                                   <CreditCard className="h-4 w-4 mr-2" />
                                   Alterar Pagamento
@@ -1591,7 +1573,7 @@ const Orders = () => {
                                   variant="default"
                                   size="sm"
                                   onClick={() => handleMarkPaymentAsPaid(order.id)}
-                                  className="h-9 px-4 bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white shadow-md hover:shadow-lg transition-all"
+                                  className="h-9 px-4 bg-success hover:bg-success/90 text-white shadow-md hover:shadow-lg transition-all"
                                 >
                                   <CheckCircleIcon className="h-4 w-4 mr-2" />
                                   Confirmar Pagamento
@@ -1612,7 +1594,7 @@ const Orders = () => {
                                       await handleMarkDeliveryAsCompleted(order.id);
                                     }
                                   }}
-                                  className="h-9 px-4 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-md hover:shadow-lg transition-all"
+                                  className="h-9 px-4 bg-info hover:bg-info/90 text-white shadow-md hover:shadow-lg transition-all"
                                 >
                                   <Truck className="h-4 w-4 mr-2" />
                                   Pronto
@@ -1698,7 +1680,7 @@ const Orders = () => {
                                 <DropdownMenuContent align="end" className="w-56">
                                   <DropdownMenuLabel>Ações do Pedido</DropdownMenuLabel>
                                   <DropdownMenuSeparator />
-                                  
+
                                   {/* Editar no PDV - apenas para pedidos que não são do site Na Brasa */}
                                   {!fromNaBrasaSite && (
                                     <DropdownMenuItem onClick={() => navigate(`/pdv?editOrder=${order.id}`)}>
@@ -1783,7 +1765,7 @@ const Orders = () => {
                                     <AlertDialogTrigger asChild>
                                       <DropdownMenuItem 
                                         onSelect={(e) => e.preventDefault()}
-                                        className="text-red-600 focus:text-red-600 focus:bg-red-50 dark:focus:bg-red-950/20"
+                                        className="text-destructive focus:text-destructive focus:bg-destructive/10 dark:focus:bg-destructive/20"
                                       >
                                         <Trash2 className="h-4 w-4 mr-2" />
                                         Excluir Pedido
@@ -1801,7 +1783,7 @@ const Orders = () => {
                                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
                                         <AlertDialogAction
                                           onClick={() => handleDeleteOrder(order.id)}
-                                          className="bg-red-600 hover:bg-red-700"
+                                          className="bg-destructive hover:bg-destructive/90"
                                         >
                                           Excluir
                                         </AlertDialogAction>
@@ -1812,14 +1794,14 @@ const Orders = () => {
                               </DropdownMenu>
                             </TooltipProvider>
                           </div>
-                          
+
                           {/* Botão destacado para aceitar e imprimir - posicionado abaixo dos outros botões */}
                           {isPendingOnline && order.status === "pending" && !order.accepted_and_printed_at && (
                             <Button 
                               variant="default" 
                               size="sm"
                               onClick={() => requestAcceptAndPrint(order)}
-                              className="h-8 px-3 bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white text-xs font-medium shadow-sm hover:shadow transition-all border border-green-400"
+                              className="h-8 px-3 bg-success hover:bg-success/90 text-white text-xs font-medium shadow-sm hover:shadow transition-all border border-success"
                             >
                               <Printer className="h-3.5 w-3.5 mr-1.5" />
                               Aceitar e Imprimir
@@ -1977,8 +1959,7 @@ const Orders = () => {
               </Dialog>
             </TabsContent>
           </Tabs>
-        </div>
-      </main>
+
 
         {/* Modal para coletar dados do cliente para cupom não fiscal */}
         <Dialog open={showNonFiscalModal} onOpenChange={setShowNonFiscalModal}>
@@ -2035,7 +2016,7 @@ const Orders = () => {
             </div>
           </DialogContent>
         </Dialog>
-        
+
         {/* Dialog para seleção de motoboy - fora do map */}
         <AlertDialog
           open={showPaymentConfirmDialog}
@@ -2059,7 +2040,7 @@ const Orders = () => {
             <AlertDialogFooter>
               <AlertDialogCancel>Cancelar</AlertDialogCancel>
               <AlertDialogAction
-                className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800"
+                className="bg-success hover:bg-success/90"
                 onClick={(e) => {
                   e.preventDefault();
                   void confirmAcceptAndPrintAfterPaymentCheck();
@@ -2160,7 +2141,7 @@ const Orders = () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </div>
+    </AppShell>
     );
   };
 

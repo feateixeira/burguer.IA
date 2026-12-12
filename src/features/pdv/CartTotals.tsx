@@ -36,7 +36,7 @@ export function CartTotals({ cart, deliveryFee, includeDelivery, freeDeliveryPro
                 <span>Taxa de entrega:</span>
                 <span>
                   {freeDeliveryPromotionId ? (
-                    <span className="text-green-600 font-semibold">Grátis</span>
+                    <span className="text-success font-semibold">Grátis</span>
                   ) : (
                     `R$ ${deliveryFee.toFixed(2)}`
                   )}
@@ -55,7 +55,7 @@ export function CartTotals({ cart, deliveryFee, includeDelivery, freeDeliveryPro
               }
 
               return discountValue > 0 ? (
-                <div className="flex justify-between text-green-600">
+                <div className="flex justify-between text-success">
                   <span>Desconto do grupo:</span>
                   <span>- R$ {discountValue.toFixed(2)}</span>
                 </div>

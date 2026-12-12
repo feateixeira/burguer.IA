@@ -160,16 +160,16 @@ export function PerformanceMetrics({ dashboardData, establishment, monthlyTotals
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
-              <CheckCircle className="h-4 w-4 text-green-500" />
+              <CheckCircle className="h-4 w-4 text-success" />
               <span className="text-sm">Sistema Online</span>
             </div>
-            <Badge variant="secondary" className="bg-green-100 text-green-700">
+            <Badge variant="secondary" className="bg-success/10 text-success">
               Ativo
             </Badge>
           </div>
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
-              <Package className="h-4 w-4 text-blue-500" />
+              <Package className="h-4 w-4 text-info" />
               <span className="text-sm">Produtos Ativos</span>
             </div>
             <Badge variant="secondary">
@@ -178,7 +178,7 @@ export function PerformanceMetrics({ dashboardData, establishment, monthlyTotals
           </div>
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
-              <Clock className="h-4 w-4 text-orange-500" />
+              <Clock className="h-4 w-4 text-primary" />
               <span className="text-sm">Último Backup</span>
             </div>
             <span className="text-xs text-muted-foreground">
@@ -190,7 +190,7 @@ export function PerformanceMetrics({ dashboardData, establishment, monthlyTotals
               <Activity className="h-4 w-4 text-purple-500" />
               <span className="text-sm">Performance</span>
             </div>
-            <Badge variant="outline" className="bg-green-50 text-green-700">
+            <Badge variant="outline" className="bg-success/10 text-success">
               Excelente
             </Badge>
           </div>

@@ -15,7 +15,7 @@ export function SalesCharts({ dashboardData }: SalesChartsProps) {
   return (
     <div className="grid gap-6 lg:grid-cols-7">
       {/* Main Sales Chart */}
-      <Card className="lg:col-span-4 card-dense">
+      <Card className="lg:col-span-4">
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
             Análise de Vendas
@@ -127,7 +127,7 @@ export function SalesCharts({ dashboardData }: SalesChartsProps) {
       </Card>
 
       {/* Category Distribution */}
-      <Card className="lg:col-span-3 card-dense">
+      <Card className="lg:col-span-3">
         <CardHeader>
           <CardTitle>Vendas por Categoria</CardTitle>
           <CardDescription>

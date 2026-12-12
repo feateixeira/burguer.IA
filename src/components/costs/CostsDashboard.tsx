@@ -280,7 +280,7 @@ export const CostsDashboard = ({ fixedCosts, ingredients, establishmentId }: Cos
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center">
-                  <TrendingUp className="h-5 w-5 mr-2 text-green-500" />
+                  <TrendingUp className="h-5 w-5 mr-2 text-success" />
                   Produto Mais Rentável
                 </CardTitle>
               </CardHeader>
@@ -297,11 +297,11 @@ export const CostsDashboard = ({ fixedCosts, ingredients, establishmentId }: Cos
                   </div>
                   <div className="flex justify-between">
                     <span>Lucro por unidade:</span>
-                    <span className="text-green-600 font-medium">R$ {mostProfitable.profit.toFixed(2)}</span>
+                    <span className="text-success font-medium">R$ {mostProfitable.profit.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Margem de lucro:</span>
-                    <span className="text-green-600 font-bold">{mostProfitable.profitMargin.toFixed(1)}%</span>
+                    <span className="text-success font-bold">{mostProfitable.profitMargin.toFixed(1)}%</span>
                   </div>
                 </div>
               </CardContent>
@@ -312,7 +312,7 @@ export const CostsDashboard = ({ fixedCosts, ingredients, establishmentId }: Cos
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center">
-                  <TrendingDown className="h-5 w-5 mr-2 text-red-500" />
+                  <TrendingDown className="h-5 w-5 mr-2 text-destructive" />
                   Produto Menos Rentável
                 </CardTitle>
               </CardHeader>
@@ -329,13 +329,13 @@ export const CostsDashboard = ({ fixedCosts, ingredients, establishmentId }: Cos
                   </div>
                   <div className="flex justify-between">
                     <span>Lucro por unidade:</span>
-                    <span className={`font-medium ${leastProfitable.profit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    <span className={`font-medium ${leastProfitable.profit >= 0 ? 'text-success' : 'text-destructive'}`}>
                       R$ {leastProfitable.profit.toFixed(2)}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span>Margem de lucro:</span>
-                    <span className={`font-bold ${leastProfitable.profitMargin >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    <span className={`font-bold ${leastProfitable.profitMargin >= 0 ? 'text-success' : 'text-destructive'}`}>
                       {leastProfitable.profitMargin.toFixed(1)}%
                     </span>
                   </div>

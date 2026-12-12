@@ -137,7 +137,7 @@ export function PaymentOptions({ selectedCustomer, paymentMethod, setPaymentMeth
             const v2 = parseFloat(String(paymentAmount2).replace(",", ".")) || 0;
             const diff = Math.abs(v1 + v2 - total);
             return diff > 0.01 ? (
-              <p className="text-xs text-red-600">Soma deve ser R$ {total.toFixed(2)}</p>
+              <p className="text-xs text-destructive">Soma deve ser R$ {total.toFixed(2)}</p>
             ) : null;
           })()}
         </div>

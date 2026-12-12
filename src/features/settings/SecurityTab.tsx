@@ -20,7 +20,7 @@ interface SecurityTabProps {
 export function SecurityTab({ saving, currentPassword, setCurrentPassword, newPassword, setNewPassword, confirmPassword, setConfirmPassword, handleChangePassword }: SecurityTabProps) {
   return (
     <TabsContent value="security" className="space-y-4">
-      <Card className="border-2 card-dense">
+      <Card className="border-2">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Shield className="h-5 w-5 text-primary" />
@@ -31,7 +31,7 @@ export function SecurityTab({ saving, currentPassword, setCurrentPassword, newPa
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleChangePassword} className="space-y-4 form-dense">
+          <form onSubmit={handleChangePassword} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="current_password">Senha Atual *</Label>
               <Input

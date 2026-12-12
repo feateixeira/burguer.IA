@@ -32,7 +32,7 @@ export function TeamTab({ userRole, team, memberName, setMemberName, memberRole,
     <TabsContent value="team" className="space-y-4">
     {/* Dialog obrigatório para criação do Master se não existir */}
     {forceMasterDialog && (
-      <div className="p-4 border rounded-lg bg-yellow-50 text-yellow-900 dark:bg-yellow-900/20 dark:text-yellow-100">
+      <div className="p-4 border rounded-lg bg-warning/10 text-warning">
         <p className="text-sm font-medium mb-2">Defina o Usuário Master</p>
         <div className="grid gap-3 lg:grid-cols-3">
           <div className="lg:col-span-2">
@@ -78,12 +78,12 @@ export function TeamTab({ userRole, team, memberName, setMemberName, memberRole,
         </div>
       </div>
     )}
-      <Card className="card-dense">
+      <Card >
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Users className="h-5 w-5 text-primary" /> Equipe do Estabelecimento</CardTitle>
           <CardDescription>Crie e gerencie usuários de equipe: Admin, Atendente e Cozinha.</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4 list-dense">
+        <CardContent className="space-y-4">
           <div className="mt-4">
             <h4 className="text-sm font-semibold mb-2 flex items-center justify-between">
               Membros

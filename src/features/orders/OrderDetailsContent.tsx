@@ -31,8 +31,8 @@ export function OrderDetailsContent({ order, onPrintNonFiscal }: { order: Order;
             <Badge 
               variant="outline"
               className={order.payment_status === "paid" 
-                ? "border-green-500 text-green-700 bg-green-50 dark:bg-green-950/20 ml-2" 
-                : "border-orange-500 text-orange-700 bg-orange-50 dark:bg-orange-950/20 ml-2"
+                ? "border-success text-success bg-success/10 ml-2" 
+                : "border-primary text-primary bg-primary/10 ml-2"
               }
             >
               {order.payment_status === "paid" ? "Pago" : "Pendente"}
@@ -103,9 +103,9 @@ export function OrderDetailsContent({ order, onPrintNonFiscal }: { order: Order;
         )}
 
         {order.rejection_reason && (
-          <div className="p-3 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-lg">
-            <strong className="text-red-900 dark:text-red-100">Motivo da Recusa:</strong>
-            <p className="text-sm text-red-800 dark:text-red-200 mt-1">{order.rejection_reason}</p>
+          <div className="p-3 bg-destructive/10 border border-destructive/30 rounded-lg">
+            <strong className="text-destructive">Motivo da Recusa:</strong>
+            <p className="text-sm text-destructive mt-1">{order.rejection_reason}</p>
           </div>
         )}
 

@@ -16,7 +16,7 @@ interface KpiCardsProps {
 export function KpiCards({ dashboardData, establishment, timeRange, customRange }: KpiCardsProps) {
   return (
     <div className="grid gap-4 lg:grid-cols-4">
-      <Card className="border-l-4 border-l-primary card-dense shadow-sm hover:shadow-md transition-shadow">
+      <Card className="border-l-4 border-l-primary shadow-sm hover:shadow-md transition-shadow">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium">
             Faturamento {timeRange === 'custom' && customRange ? 'no Período' : timeRange === 'hoje' ? 'Hoje' : timeRange === 'semana' ? 'na Semana' : 'no Mês'}
@@ -41,19 +41,19 @@ export function KpiCards({ dashboardData, establishment, timeRange, customRange 
         </CardContent>
       </Card>
       
-      <Card className="border-l-4 border-l-blue-500 card-dense shadow-sm hover:shadow-md transition-shadow">
+      <Card className="border-l-4 border-l-info shadow-sm hover:shadow-md transition-shadow">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium">
             Pedidos {timeRange === 'custom' && customRange ? 'no Período' : timeRange === 'hoje' ? 'Hoje' : timeRange === 'semana' ? 'na Semana' : 'no Mês'}
           </CardTitle>
-          <div className="h-10 w-10 rounded-full bg-blue-500/10 flex items-center justify-center">
-            <ShoppingCart className="h-5 w-5 text-blue-500" />
+          <div className="h-10 w-10 rounded-full bg-info/10 flex items-center justify-center">
+            <ShoppingCart className="h-5 w-5 text-info" />
           </div>
         </CardHeader>
         <CardContent>
           <div className="text-3xl font-bold mb-2">{formatNumber(dashboardData.totalOrders)}</div>
           <div className="flex space-x-2 mt-3">
-            <Badge variant="secondary" className="text-xs bg-green-50 text-green-700 border-green-200">
+            <Badge variant="secondary" className="text-xs bg-success/10 text-success border-success/30">
               <CheckCircle className="h-3 w-3 mr-1" />
               {formatNumber(dashboardData.totalOrders)} Concluídos
             </Badge>
@@ -61,13 +61,13 @@ export function KpiCards({ dashboardData, establishment, timeRange, customRange 
         </CardContent>
       </Card>
       
-      <Card className="border-l-4 border-l-green-500 card-dense shadow-sm hover:shadow-md transition-shadow">
+      <Card className="border-l-4 border-l-success shadow-sm hover:shadow-md transition-shadow">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium">
             Ticket Médio
           </CardTitle>
-          <div className="h-10 w-10 rounded-full bg-green-500/10 flex items-center justify-center">
-            <Target className="h-5 w-5 text-green-500" />
+          <div className="h-10 w-10 rounded-full bg-success/10 flex items-center justify-center">
+            <Target className="h-5 w-5 text-success" />
           </div>
         </CardHeader>
         <CardContent>
@@ -80,13 +80,13 @@ export function KpiCards({ dashboardData, establishment, timeRange, customRange 
         </CardContent>
       </Card>
       
-      <Card className="border-l-4 border-l-orange-500 card-dense shadow-sm hover:shadow-md transition-shadow">
+      <Card className="border-l-4 border-l-primary shadow-sm hover:shadow-md transition-shadow">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium">
             Clientes
           </CardTitle>
-          <div className="h-10 w-10 rounded-full bg-orange-500/10 flex items-center justify-center">
-            <Users className="h-5 w-5 text-orange-500" />
+          <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+            <Users className="h-5 w-5 text-primary" />
           </div>
         </CardHeader>
         <CardContent>

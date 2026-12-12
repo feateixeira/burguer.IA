@@ -66,7 +66,7 @@ export function ChangePaymentMethodModal({
               onClick={() => setSelected(value)}
               className={cn(
                 "flex flex-col items-center gap-2 py-5 px-4 text-[15px] font-semibold rounded-[10px] border-2 cursor-pointer transition-all duration-150",
-                "border-gray-200 bg-white hover:border-[#f97316] hover:bg-[#fff7ed]",
+                "border-border bg-white hover:border-[#f97316] hover:bg-[#fff7ed]",
                 selected === value &&
                   "border-[#f97316] bg-[#fff7ed] text-[#ea580c]"
               )}

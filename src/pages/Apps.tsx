@@ -3,11 +3,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { Monitor, Smartphone, Settings, ExternalLink } from "lucide-react";
+import { Monitor, Smartphone, Settings, ExternalLink, LayoutGrid } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
-import Sidebar from "@/components/Sidebar";
-import { useSidebarWidth } from "@/hooks/useSidebarWidth";
+import { AppShell } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
 
 interface AppSettings {
   password_panel_enabled: boolean;
@@ -23,15 +23,7 @@ export default function Apps() {
     establishment_id: "",
   });
   const [loading, setLoading] = useState(true);
-  const sidebarWidth = useSidebarWidth();
-  const [isDesktop, setIsDesktop] = useState(false);
 
-  useEffect(() => {
-    const checkDesktop = () => setIsDesktop(window.innerWidth >= 1024);
-    checkDesktop();
-    window.addEventListener('resize', checkDesktop);
-    return () => window.removeEventListener('resize', checkDesktop);
-  }, []);
 
   useEffect(() => {
     loadSettings();
@@ -112,44 +104,15 @@ export default function Apps() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background">
-        <Sidebar />
-        <main 
-          className="transition-all duration-300 ease-in-out"
-          style={{
-            marginLeft: isDesktop ? `${sidebarWidth}px` : '0px',
-            padding: '1.5rem',
-            minHeight: '100vh',
-            height: '100vh',
-            overflowY: 'auto'
-          }}
-        >
-          <div className="w-full">Carregando...</div>
-        </main>
-      </div>
+      <AppShell>
+        Carregando...
+      </AppShell>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Sidebar />
-      <main 
-        className="transition-all duration-300 ease-in-out"
-        style={{
-          marginLeft: isDesktop ? `${sidebarWidth}px` : '0px',
-          padding: '1.5rem',
-          minHeight: '100vh',
-          height: '100vh',
-          overflowY: 'auto'
-        }}
-      >
-        <div className="w-full space-y-6">
-          <div>
-            <h1 className="text-3xl font-bold">APPS</h1>
-            <p className="text-muted-foreground">
-              Gerencie aplicativos adicionais para seu estabelecimento
-            </p>
-          </div>
+    <AppShell className="space-y-6">
+          <PageHeader title="Apps" description="Totem de autoatendimento e painel de senhas" icon={LayoutGrid} className="mb-0" />
 
           <div className="grid gap-6 md:grid-cols-2">
             {/* Painel de Senha */}
@@ -255,8 +218,6 @@ export default function Apps() {
               </CardContent>
             </Card>
           </div>
-        </div>
-      </main>
-    </div>
+    </AppShell>
   );
 }

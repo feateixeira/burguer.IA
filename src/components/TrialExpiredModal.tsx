@@ -64,7 +64,7 @@ export function TrialExpiredModal({ open, onOpenChange }: TrialExpiredModalProps
         `}} />
         <DialogHeader>
           <div className="flex items-center gap-3 mb-2">
-            <AlertTriangle className="h-6 w-6 text-yellow-600 dark:text-yellow-400" />
+            <AlertTriangle className="h-6 w-6 text-warning" />
             <DialogTitle className="text-xl">
               Período de Teste Expirado
             </DialogTitle>

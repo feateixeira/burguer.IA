@@ -401,7 +401,7 @@ export const PixConfig = ({ establishmentId, onSave }: PixConfigProps) => {
                   : 'Digite a chave PIX'
               }
               disabled={config.pix_key_locked}
-              className={config.pix_key_type === 'phone' && config.pix_key_value && config.pix_key_value.length > 0 && !config.pix_key_value.match(/^(\+?55)?[\d\s()\-]{10,}$/) ? 'border-yellow-500' : ''}
+              className={config.pix_key_type === 'phone' && config.pix_key_value && config.pix_key_value.length > 0 && !config.pix_key_value.match(/^(\+?55)?[\d\s()\-]{10,}$/) ? 'border-warning' : ''}
             />
             {config.pix_key_type === 'phone' && config.pix_key_value && config.pix_key_value.length > 0 && (
               <p className="text-xs text-muted-foreground">

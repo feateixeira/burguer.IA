@@ -6,9 +6,7 @@ import { toast } from "sonner";
 import {
   ShoppingCart,
 } from "lucide-react";
-import Sidebar from "@/components/Sidebar";
 import { Label } from "@/components/ui/label";
-import { useSidebarWidth } from "@/hooks/useSidebarWidth";
 import { Textarea } from "@/components/ui/textarea";
 import { printReceipt, ReceiptData } from "@/utils/receiptPrinter";
 import { printReceiptNaBrasa } from "@/utils/receiptPrinterNaBrasa";
@@ -46,6 +44,8 @@ import { DeliveryOptions } from "@/features/pdv/DeliveryOptions";
 import { PaymentOptions } from "@/features/pdv/PaymentOptions";
 import { CartItems } from "@/features/pdv/CartItems";
 import { CartTotals } from "@/features/pdv/CartTotals";
+import { AppShell } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
 
 const PDV = () => {
   const navigate = useNavigate();
@@ -102,15 +102,7 @@ const PDV = () => {
   const [showCashRequiredModal, setShowCashRequiredModal] = useState(false); // Modal de caixa fechado
   const [cashGiven, setCashGiven] = useState<number>(0);
   const [cashChange, setCashChange] = useState<number>(0);
-  const sidebarWidth = useSidebarWidth();
-  const [isDesktop, setIsDesktop] = useState(false);
 
-  useEffect(() => {
-    const checkDesktop = () => setIsDesktop(window.innerWidth >= 1024);
-    checkDesktop();
-    window.addEventListener('resize', checkDesktop);
-    return () => window.removeEventListener('resize', checkDesktop);
-  }, []);
   const [generalInstructions, setGeneralInstructions] = useState<string>("");
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [editingOrderNumber, setEditingOrderNumber] = useState<string | null>(null);
@@ -2400,30 +2392,15 @@ const PDV = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Sidebar />
-
-      <main
-        className="transition-all duration-300 ease-in-out"
-        style={{
-          marginLeft: isDesktop ? `${sidebarWidth}px` : '0px',
-          padding: '1.5rem',
-          minHeight: '100vh',
-          height: '100vh',
-          overflowY: 'auto'
-        }}
-      >
-        <div className="w-full">
-          <div className="flex justify-between items-center mb-6">
-            <div className="flex items-center gap-4">
-              <h1 className="text-3xl font-bold text-foreground">PDV - Ponto de Venda</h1>
-              {editingOrderId && editingOrderNumber && (
-                <Badge variant="outline" className="bg-purple-50 dark:bg-purple-950/20 border-purple-500 text-purple-700 dark:text-purple-300 text-sm px-3 py-1">
-                  Editando Pedido #{editingOrderNumber}
-                </Badge>
-              )}
-            </div>
-          </div>
+    <AppShell>
+          <PageHeader
+            title="PDV"
+            description="Ponto de venda: balcão, telefone e entrega"
+            icon={ShoppingCart}
+            actions={editingOrderId && editingOrderNumber ? (
+              <Badge variant="outline" className="border-info text-info">Editando pedido #{editingOrderNumber}</Badge>
+            ) : undefined}
+          />
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Products Section */}
@@ -2538,8 +2515,7 @@ const PDV = () => {
               </Card>
             </div>
           </div>
-        </div>
-      </main>
+
 
       {/* Drink Selection Dialog */}
       <DrinkSelectionDialog
@@ -2654,7 +2630,7 @@ const PDV = () => {
         }}
         orders={dueTodayOrders}
       />
-    </div>
+    </AppShell>
   );
 };
 

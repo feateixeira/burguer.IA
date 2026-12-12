@@ -24,6 +24,7 @@ import { BusinessHoursConfig } from "@/components/BusinessHoursConfig";
 import { PaymentManager } from "@/components/PaymentManager";
 import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { isNaBrasaName, isSystemAdmin } from "@/lib/tenant";
 
 
 interface Profile {
@@ -105,7 +106,7 @@ const Settings = () => {
       if (!session) return;
 
       // Verifica se é admin do sistema
-      const userIsSystemAdmin = session.user.email === 'fellipe_1693@outlook.com';
+      const userIsSystemAdmin = isSystemAdmin(session.user.email);
 
       // Load user profile
       const { data: profileData } = await supabase
@@ -130,9 +131,7 @@ const Settings = () => {
           // Verifica se é Na Brasa (somente se não for admin do sistema)
           if (!userIsSystemAdmin) {
             const establishmentName = establishmentData.name?.toLowerCase() || '';
-            const isNaBrasaUser = establishmentName.includes('na brasa') || 
-                                  establishmentName.includes('nabrasa') ||
-                                  establishmentName === 'hamburgueria na brasa';
+            const isNaBrasaUser = isNaBrasaName(establishmentName);
             setIsNaBrasa(isNaBrasaUser);
           } else {
             setIsNaBrasa(false);

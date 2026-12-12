@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { isSystemAdmin as emailIsSystemAdmin } from "@/lib/tenant";
 
 export type TeamRole = 'master' | 'admin' | 'atendente' | 'cozinha';
 
@@ -93,7 +94,7 @@ export const TeamUserProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
 
         // Verifica se é o usuário admin do sistema
-        const userIsSystemAdmin = session.user.email === 'fellipe_1693@outlook.com';
+        const userIsSystemAdmin = emailIsSystemAdmin(session.user.email);
         setIsSystemAdmin(userIsSystemAdmin);
 
         if (userIsSystemAdmin) {

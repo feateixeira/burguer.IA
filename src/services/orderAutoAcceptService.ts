@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { isFromNaBrasaSite } from "@/lib/tenant";
 import {
   findDuplicateOf,
   type OrderDuplicateCandidate,
@@ -82,12 +83,6 @@ export async function rejectOrderAsDuplicate(
     .eq("id", orderId);
 
   if (error) throw error;
-}
-
-function isFromNaBrasaSite(order: { source_domain?: string | null }): boolean {
-  return (
-    order.source_domain?.toLowerCase().includes("hamburguerianabrasa") || false
-  );
 }
 
 function orderRequiresCashToAccept(order: {

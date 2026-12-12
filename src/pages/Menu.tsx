@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import QRCodeLib from "qrcode";
+import { isNaBrasaName, isSystemAdmin } from "@/lib/tenant";
 
 const Menu = () => {
   const [loading, setLoading] = useState(true);
@@ -96,7 +97,7 @@ const Menu = () => {
       setUserEmail(session.user.email || "");
 
       // Verifica se é admin do sistema
-      const userIsSystemAdmin = session.user.email === 'fellipe_1693@outlook.com';
+      const userIsSystemAdmin = isSystemAdmin(session.user.email);
 
       // Load user profile e establishment
       const { data: profileData } = await supabase
@@ -149,9 +150,7 @@ const Menu = () => {
           // Verifica se é Na Brasa (somente se não for admin do sistema)
           if (!userIsSystemAdmin) {
             const establishmentName = estabData.name?.toLowerCase() || '';
-            const isNaBrasaUser = establishmentName.includes('na brasa') || 
-                                  establishmentName.includes('nabrasa') ||
-                                  establishmentName === 'hamburgueria na brasa';
+            const isNaBrasaUser = isNaBrasaName(establishmentName);
             setIsNaBrasa(isNaBrasaUser);
           } else {
             setIsNaBrasa(false);
@@ -341,7 +340,7 @@ const Menu = () => {
   }
 
   // Verifica se deve desativar funcionalidade (Na Brasa ou admin do sistema)
-  const userIsSystemAdmin = userEmail === 'fellipe_1693@outlook.com';
+  const userIsSystemAdmin = isSystemAdmin(userEmail);
   const isDisabled = isNaBrasa || userIsSystemAdmin;
 
   const handleCopyLink = async () => {

@@ -62,6 +62,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { useTrialCheck } from "@/hooks/useTrialCheck";
 import BusinessInsights from "@/components/BusinessInsights";
+import { isFromNaBrasaSite, isNaBrasaName, isSystemAdmin } from "@/lib/tenant";
 
 // Dados mock zerados inicialmente
 const salesData = [
@@ -271,7 +272,7 @@ const Dashboard = () => {
       if (!profile?.establishment_id) return;
 
       // Verifica se é Na Brasa (não é admin do sistema)
-      const userIsSystemAdmin = session.user.email === 'fellipe_1693@outlook.com';
+      const userIsSystemAdmin = isSystemAdmin(session.user.email);
       let isNaBrasa = false;
       
       // Buscar establishment se não estiver carregado
@@ -287,9 +288,7 @@ const Dashboard = () => {
       
       if (!userIsSystemAdmin && currentEstablishment) {
         const establishmentName = currentEstablishment.name?.toLowerCase() || '';
-        isNaBrasa = establishmentName.includes('na brasa') || 
-                    establishmentName.includes('nabrasa') ||
-                    establishmentName === 'hamburgueria na brasa';
+        isNaBrasa = isNaBrasaName(establishmentName);
       }
       
       // Calculate date range (suporta customRange)
@@ -464,7 +463,7 @@ const Dashboard = () => {
       // IMPORTANTE: Para Na Brasa, aplicar filtro manualmente após a query (caso o filtro .or() não funcione corretamente)
       if (isNaBrasa) {
         ordersArray = ordersArray.filter((order: any) => {
-          const isFromSite = order.source_domain?.toLowerCase().includes('hamburguerianabrasa') || false;
+          const isFromSite = isFromNaBrasaSite(order);
           const wasAcceptedAndPrinted = order.accepted_and_printed_at !== null && order.accepted_and_printed_at !== undefined;
           const isNotFromSite = !order.source_domain || order.channel !== 'online' || order.origin !== 'site';
           
@@ -498,7 +497,7 @@ const Dashboard = () => {
           // Apenas pedidos que foram aceitos e impressos devem contar
           for (const order of ordersArray) {
             // Verificar se é pedido do site, tem categorias e foi aceito/impresso
-            const isFromSite = order.source_domain?.toLowerCase().includes('hamburguerianabrasa') || false;
+            const isFromSite = isFromNaBrasaSite(order);
             const wasAcceptedAndPrinted = order.accepted_and_printed_at !== null && order.accepted_and_printed_at !== undefined;
             
             // Tentar parsear se for string JSON
@@ -622,7 +621,7 @@ const Dashboard = () => {
             const siteOrderIds = new Set<string>();
             if (isNaBrasa && ordersArray.length > 0) {
               ordersArray.forEach((order: any) => {
-                const isFromSite = order.source_domain?.toLowerCase().includes('hamburguerianabrasa') || false;
+                const isFromSite = isFromNaBrasaSite(order);
                 const wasAcceptedAndPrinted = order.accepted_and_printed_at !== null && order.accepted_and_printed_at !== undefined;
                 let siteCategories = order.site_category_quantities;
                 if (typeof siteCategories === 'string') {
@@ -827,7 +826,7 @@ const Dashboard = () => {
             // para garantir que TODOS os itens apareçam no Top 5 Produtos
             if (isNaBrasa && ordersArray.length > 0) {
               const siteOrdersToProcess = ordersArray.filter((o: any) => {
-                const isFromSite = o.source_domain?.toLowerCase().includes('hamburguerianabrasa') || false;
+                const isFromSite = isFromNaBrasaSite(o);
                 const wasAcceptedAndPrinted = o.accepted_and_printed_at !== null && o.accepted_and_printed_at !== undefined;
                 // Processar TODOS os pedidos do site aceitos/impressos, independente de terem order_items ou não
                 return isFromSite && wasAcceptedAndPrinted && o.notes && o.notes.includes('[');
@@ -993,7 +992,7 @@ const Dashboard = () => {
       // IMPORTANTE: Aplicar filtro do Na Brasa manualmente APÓS a query para garantir que funcione corretamente
       if (isNaBrasa) {
         last3MonthsOrdersArray = last3MonthsOrdersArray.filter((order: any) => {
-          const isFromSite = order.source_domain?.toLowerCase().includes('hamburguerianabrasa') || false;
+          const isFromSite = isFromNaBrasaSite(order);
           const wasAcceptedAndPrinted = order.accepted_and_printed_at !== null && order.accepted_and_printed_at !== undefined;
           const isNotFromSite = !order.source_domain || order.channel !== 'online' || order.origin !== 'site';
           

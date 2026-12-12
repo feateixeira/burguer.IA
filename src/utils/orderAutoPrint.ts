@@ -5,6 +5,7 @@ import {
   parseBracketItemsFromNotes,
   resolveOrderItemDisplayName,
 } from "@/utils/orderItemDisplay";
+import { isFromNaBrasaSite } from "@/lib/tenant";
 
 /**
  * Impressão simplificada quando a página de Pedidos não está montada
@@ -71,7 +72,7 @@ export async function printOrderForAutoAccept(orderId: string): Promise<void> {
   }
 
   const isNaBrasa =
-    order.source_domain?.toLowerCase().includes("hamburguerianabrasa") || false;
+    isFromNaBrasaSite(order);
 
   const receiptData: ReceiptData = {
     orderNumber: String(order.order_number),

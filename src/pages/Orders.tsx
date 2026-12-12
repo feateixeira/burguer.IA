@@ -115,6 +115,7 @@ import {
 } from "@/utils/orderSiteOrder";
 import { isDeliveryOrder } from "@/utils/deliveryOrder";
 import type { OrderDuplicateCandidate } from "@/utils/orderDuplicateDetection";
+import { isFromNaBrasaSite as orderIsFromNaBrasaSite, isNaBrasaName, isSystemAdmin } from "@/lib/tenant";
 
 // Função para formatar valores monetários no padrão brasileiro
 const formatCurrencyBR = (value: number): string => {
@@ -404,7 +405,7 @@ const Orders = () => {
   }, [establishment?.id]);
 
   const isFromNaBrasaSite = useCallback((order: Order) => {
-    return order.source_domain?.toLowerCase().includes('hamburguerianabrasa') || false;
+    return orderIsFromNaBrasaSite(order);
   }, []);
 
   const isFromOnlineMenu = useCallback((order: Order) => {
@@ -504,7 +505,7 @@ const Orders = () => {
           if (order.channel === "totem" || order.origin === "totem") return false;
           
           const hasNoSourceDomain = !order.source_domain || String(order.source_domain).trim() === '';
-          const isNotNaBrasa = !order.source_domain?.toLowerCase().includes('hamburguerianabrasa');
+          const isNotNaBrasa = !isFromNaBrasaSite(order);
           const isNotOnline = order.channel !== "online" && order.origin !== "site";
           const isPDV = hasNoSourceDomain && isNotNaBrasa && isNotOnline;
           
@@ -645,12 +646,10 @@ const Orders = () => {
         if (est) {
           setEstablishment(est);
           
-          const userIsSystemAdmin = session.user.email === 'fellipe_1693@outlook.com';
+          const userIsSystemAdmin = isSystemAdmin(session.user.email);
           if (!userIsSystemAdmin) {
             const establishmentName = est.name?.toLowerCase() || '';
-            const isNaBrasaUser = establishmentName.includes('na brasa') || 
-                                  establishmentName.includes('nabrasa') ||
-                                  establishmentName === 'hamburgueria na brasa';
+            const isNaBrasaUser = isNaBrasaName(establishmentName);
             setIsNaBrasa(isNaBrasaUser);
           } else {
             setIsNaBrasa(false);
@@ -1866,7 +1865,6 @@ const Orders = () => {
 
   const handleAcceptAndPrintOrder = async (order: Order, deliveryBoyId?: string) => {
     try {
-      const isFromNaBrasaSite = order.source_domain?.toLowerCase().includes('hamburguerianabrasa') || false;
 
       if (orderRequiresCashToAccept(order)) {
         if (cashLoading) {
@@ -2492,11 +2490,11 @@ const Orders = () => {
                 <>
                 {filteredOrders.map((order) => {
                   // Helper function to check if order is from hamburguerianabrasa.com.br
-                  const isFromNaBrasaSite = order.source_domain?.toLowerCase().includes('hamburguerianabrasa') || false;
+                  const fromNaBrasaSite = isFromNaBrasaSite(order);
                   
                   // Helper function to check if order is from online menu (cardápio online)
                   const isFromOnlineMenu =
-                    !isFromNaBrasaSite &&
+                    !fromNaBrasaSite &&
                     (order.channel === "online" ||
                       order.origin === "site" ||
                       order.origin === "cardapio_online" ||
@@ -2508,17 +2506,17 @@ const Orders = () => {
                   // Helper function to check if order is from PDV
                   const isPDVOrderCheck = (() => {
                     const hasNoSourceDomain = !order.source_domain || String(order.source_domain).trim() === '';
-                    const isNotNaBrasa = !order.source_domain?.toLowerCase().includes('hamburguerianabrasa');
+                    const isNotNaBrasa = !isFromNaBrasaSite(order);
                     const isNotOnline = order.channel !== "online" && order.origin !== "site";
                     const isNotTotem = order.channel !== "totem" && order.origin !== "totem";
                     return hasNoSourceDomain && isNotNaBrasa && isNotOnline && isNotTotem;
                   })();
                   
-                  const isOnlineOrder = isFromNaBrasaSite || isFromOnlineMenu;
+                  const isOnlineOrder = fromNaBrasaSite || isFromOnlineMenu;
                   // Para Na Brasa: isPendingOnline apenas para pedidos do site hamburguerianabrasa.com.br
                   // Para outros: isPendingOnline apenas para pedidos do cardápio online
                   const isPendingOnline = isNaBrasa 
-                    ? (isFromNaBrasaSite && (order.status === "pending" || order.status === "preparing"))
+                    ? (fromNaBrasaSite && (order.status === "pending" || order.status === "preparing"))
                     : (isFromOnlineMenu && (order.status === "pending" || order.status === "preparing"));
 
                   return (
@@ -2528,7 +2526,7 @@ const Orders = () => {
                           <div>
                             <h3 className="font-semibold text-lg mb-2 flex items-center gap-2">
                               Pedido #{order.order_number}
-                              {isFromNaBrasaSite && (
+                              {fromNaBrasaSite && (
                                 <Badge variant="outline" className="text-xs bg-blue-50 dark:bg-blue-950/20">
                                   SITE
                                 </Badge>
@@ -2645,7 +2643,7 @@ const Orders = () => {
                               {/* Botões principais - ações mais importantes visíveis */}
                               
                               {/* Para pedidos do site Na Brasa: Botão principal "Alterar Pagamento" */}
-                              {isFromNaBrasaSite && (
+                              {fromNaBrasaSite && (
                                 <Button 
                                   variant="default" 
                                   size="sm"
@@ -2762,7 +2760,7 @@ const Orders = () => {
                                   <DropdownMenuSeparator />
                                   
                                   {/* Editar no PDV - apenas para pedidos que não são do site Na Brasa */}
-                                  {!isFromNaBrasaSite && (
+                                  {!fromNaBrasaSite && (
                                     <DropdownMenuItem onClick={() => navigate(`/pdv?editOrder=${order.id}`)}>
                                       <SquarePen className="h-4 w-4 mr-2" />
                                       Editar no PDV
@@ -2770,7 +2768,7 @@ const Orders = () => {
                                   )}
 
                                   {/* Alterar Pagamento (atalho rápido) */}
-                                  {isPaymentMethodToConfirm(order.payment_method) && !isFromNaBrasaSite && (
+                                  {isPaymentMethodToConfirm(order.payment_method) && !fromNaBrasaSite && (
                                     <DropdownMenuItem onSelect={(e) => {
                                       e.preventDefault();
                                       openPaymentMethodModal(order);
@@ -3091,7 +3089,7 @@ const Orders = () => {
                 <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle>Editar Pedido #{selectedOrder?.order_number}</DialogTitle>
-                    {selectedOrder?.source_domain?.toLowerCase().includes('hamburguerianabrasa') && (
+                    {orderIsFromNaBrasaSite(selectedOrder) && (
                       <p className="text-sm text-muted-foreground mt-2">
                         Ao alterar o método de pagamento e salvar, aparecerá uma confirmação para imprimir o recibo.
                       </p>

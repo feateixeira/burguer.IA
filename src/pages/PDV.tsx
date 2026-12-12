@@ -55,11 +55,6 @@ import {
 } from "@/utils/paymentMethod";
 import { CreditDueDateAlertModal } from "@/components/CreditDueDateAlertModal";
 import {
-  registerCachapaEstablishmentIfOwner,
-  shouldUsePdvCachapaCategoryOrder,
-  pdvCachapaCategoryRank,
-} from "@/config/pdvCachapa";
-import {
   calculateExtraSaucePrice,
   getFreeSauceCount,
   productSkipsSauceSelection,
@@ -128,7 +123,6 @@ const PDV = () => {
   const [establishmentSettings, setEstablishmentSettings] = useState<any>({});
   const [establishmentInfo, setEstablishmentInfo] = useState<{ name: string; address?: string; phone?: string; storeNumber?: string }>({ name: '' });
   const [establishmentId, setEstablishmentId] = useState<string | null>(null);
-  const [pdvAuthUserId, setPdvAuthUserId] = useState<string | null>(null);
   const [includeDelivery, setIncludeDelivery] = useState(false);
   const [freeDeliveryPromotionId, setFreeDeliveryPromotionId] = useState<string | null>(null);
   const [deliveryBoys, setDeliveryBoys] = useState<any[]>([]);
@@ -544,8 +538,6 @@ const PDV = () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
 
-      setPdvAuthUserId(session.user.id);
-
       const { data: profile } = await supabase
         .from("profiles")
         .select("establishment_id")
@@ -553,9 +545,6 @@ const PDV = () => {
         .single();
 
       if (!profile?.establishment_id) return;
-
-      registerCachapaEstablishmentIfOwner(profile.establishment_id, session.user.id);
-
       // Só atualiza establishmentId se for diferente (evita loops)
       setEstablishmentId(prev => {
         if (prev === profile.establishment_id) {
@@ -2210,19 +2199,6 @@ const PDV = () => {
         if (ao !== bo) return ao - bo;
         return (a.name || "").localeCompare(b.name || "", "pt-BR");
       });
-
-    if (shouldUsePdvCachapaCategoryOrder(pdvAuthUserId, establishmentId)) {
-      sortedWithProducts.sort((a, b) => {
-        const ra = pdvCachapaCategoryRank(a.name || "", a.sort_order ?? 0);
-        const rb = pdvCachapaCategoryRank(b.name || "", b.sort_order ?? 0);
-        if (ra !== rb) return ra - rb;
-        const ao = a.sort_order ?? 0;
-        const bo = b.sort_order ?? 0;
-        if (ao !== bo) return ao - bo;
-        return (a.name || "").localeCompare(b.name || "", "pt-BR");
-      });
-    }
-
     sortedWithProducts.forEach(cat => {
       const list = byCategoryId[cat.id];
       if (list?.length) {

@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { useTeamUser } from "@/components/TeamUserProvider";
 import { useTrialCheck } from "@/hooks/useTrialCheck";
 import { usePlanAccess } from "@/hooks/usePlanAccess";
+import { isNaBrasaName, isSystemAdmin } from "@/lib/tenant";
 
 const items = [
   { name: "PDV", href: "/pdv", icon: Receipt, show: ["master", "admin", "atendente"] },
@@ -83,12 +84,10 @@ const Sidebar = () => {
             setEstablishmentName(establishment.name);
             
             // Verifica se é Na Brasa (somente se não for admin do sistema)
-            const userIsSystemAdmin = session.user.email === 'fellipe_1693@outlook.com';
+            const userIsSystemAdmin = isSystemAdmin(session.user.email);
             if (!userIsSystemAdmin) {
               const establishmentNameLower = establishment.name?.toLowerCase() || '';
-              const isNaBrasaUser = establishmentNameLower.includes('na brasa') || 
-                                    establishmentNameLower.includes('nabrasa') ||
-                                    establishmentNameLower === 'hamburgueria na brasa';
+              const isNaBrasaUser = isNaBrasaName(establishmentNameLower);
               setIsNaBrasa(isNaBrasaUser);
             } else {
               setIsNaBrasa(false);
@@ -197,7 +196,7 @@ const Sidebar = () => {
         if (it.excludeNaBrasa && isNaBrasa) return false;
         
         // Se o item tem excludeAdmin, não mostrar para admin do sistema
-        if (it.excludeAdmin && userEmail === 'fellipe_1693@outlook.com') return false;
+        if (it.excludeAdmin && isSystemAdmin(userEmail)) return false;
         
         return true;
       })

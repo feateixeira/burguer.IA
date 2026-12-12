@@ -79,7 +79,6 @@ const PDV = () => {
   const [pendingComboAsProduct, setPendingComboAsProduct] = useState<Product | null>(null);
   const [showDrinkDialog, setShowDrinkDialog] = useState(false);
   const [selectedDrink, setSelectedDrink] = useState<Product | null>(null);
-  const [comboDrinkItem, setComboDrinkItem] = useState<any>(null); // item do combo que é bebida (combo_item com product_id)
   const [showAddonsModal, setShowAddonsModal] = useState(false);
   const [pendingProduct, setPendingProduct] = useState<Product | null>(null);
   const [pendingNotes, setPendingNotes] = useState<string | undefined>(undefined);
@@ -1261,7 +1260,6 @@ const PDV = () => {
 
     if (burgerInCombo && drinkComboItem) {
       // Se tem hambúrguer E bebida: primeiro escolher bebida, depois molho
-      setComboDrinkItem(drinkComboItem);
       setPendingComboAsProduct(comboAsProduct);
       setShowDrinkDialog(true);
     } else if (burgerInCombo) {
@@ -1273,7 +1271,6 @@ const PDV = () => {
       setShowSauceDialog(true);
     } else if (drinkComboItem) {
       // Se tem apenas bebida: abrir diálogo de seleção de bebida
-      setComboDrinkItem(drinkComboItem);
       setPendingComboAsProduct(comboAsProduct);
       setShowDrinkDialog(true);
     } else {
@@ -1331,7 +1328,6 @@ const PDV = () => {
 
     setShowDrinkDialog(false);
     setSelectedDrink(null);
-    setComboDrinkItem(null);
     setPendingComboAsProduct(null);
   };
 
@@ -2554,7 +2550,6 @@ const PDV = () => {
         isComboDrink={isComboDrink}
         selectedDrink={selectedDrink}
         setSelectedDrink={setSelectedDrink}
-        setComboDrinkItem={setComboDrinkItem}
         setPendingComboAsProduct={setPendingComboAsProduct}
         handleDrinkConfirm={handleDrinkConfirm}
       />

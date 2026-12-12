@@ -58,7 +58,6 @@ export function PaymentOptions({ selectedCustomer, paymentMethod, setPaymentMeth
                 setPaymentMethod("dinheiro");
               }
               // Limpar valores ao ativar pagamento dividido
-              const total = selectedCustomer && selectedCustomer.groups.length > 0 ? calculateDiscountedTotal() : calculateTotal();
               setPaymentAmount1("");
               setPaymentAmount2("");
             }

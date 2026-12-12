@@ -11,13 +11,12 @@ interface DrinkSelectionDialogProps {
   isComboDrink: (product: Product | null) => boolean;
   selectedDrink: Product | null;
   setSelectedDrink: (p: Product | null) => void;
-  setComboDrinkItem: (v: null) => void;
   setPendingComboAsProduct: (p: Product | null) => void;
   handleDrinkConfirm: () => void;
 }
 
 /** Escolha da bebida de um combo. */
-export function DrinkSelectionDialog({ showDrinkDialog, setShowDrinkDialog, pendingComboAsProduct, products, isComboDrink, selectedDrink, setSelectedDrink, setComboDrinkItem, setPendingComboAsProduct, handleDrinkConfirm }: DrinkSelectionDialogProps) {
+export function DrinkSelectionDialog({ showDrinkDialog, setShowDrinkDialog, pendingComboAsProduct, products, isComboDrink, selectedDrink, setSelectedDrink, setPendingComboAsProduct, handleDrinkConfirm }: DrinkSelectionDialogProps) {
   return (
     <Dialog open={showDrinkDialog} onOpenChange={setShowDrinkDialog}>
       <DialogContent className="max-w-md">
@@ -71,7 +70,6 @@ export function DrinkSelectionDialog({ showDrinkDialog, setShowDrinkDialog, pend
             <Button variant="outline" onClick={() => {
               setShowDrinkDialog(false);
               setSelectedDrink(null);
-              setComboDrinkItem(null);
               setPendingComboAsProduct(null);
             }}>
               Cancelar

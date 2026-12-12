@@ -13,6 +13,7 @@ import { useTeamUser } from "@/components/TeamUserProvider";
 import { useTrialCheck } from "@/hooks/useTrialCheck";
 import { usePlanAccess } from "@/hooks/usePlanAccess";
 import { isNaBrasaName, isSystemAdmin } from "@/lib/tenant";
+import { WhatsStatusDot } from "@/components/whatsapp/WhatsStatusDot";
 
 const items = [
   { name: "PDV", href: "/pdv", icon: Receipt, show: ["master", "admin", "atendente"] },
@@ -384,6 +385,7 @@ const Sidebar = () => {
                     )}
                     title={isCollapsed ? "WhatsApp" : undefined}
                   >
+                    <span className="relative flex-shrink-0">
                     <MessageCircle 
                       className={cn(
                         "h-5 w-5 flex-shrink-0",
@@ -391,7 +393,10 @@ const Sidebar = () => {
                       )}
                       strokeWidth={2}
                     />
-                    {!isCollapsed && <span>WhatsApp</span>}
+                    {isCollapsed && <WhatsStatusDot className="absolute -right-1 -top-1" />}
+                    </span>
+                    {!isCollapsed && <span className="flex-1">WhatsApp</span>}
+                    {!isCollapsed && <WhatsStatusDot />}
                   </Link>
                 )}
 

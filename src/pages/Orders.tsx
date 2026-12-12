@@ -116,6 +116,7 @@ import {
 import { isDeliveryOrder } from "@/utils/deliveryOrder";
 import type { OrderDuplicateCandidate } from "@/utils/orderDuplicateDetection";
 import { isFromNaBrasaSite as orderIsFromNaBrasaSite, isNaBrasaName, isSystemAdmin } from "@/lib/tenant";
+import { sendWhatsApp } from "@/lib/whatsapp";
 
 // Função para formatar valores monetários no padrão brasileiro
 const formatCurrencyBR = (value: number): string => {
@@ -2011,42 +2012,6 @@ const Orders = () => {
     }
   };
 
-  /**
-   * Envia mensagem via WhatsApp API
-   */
-  const sendWhatsAppMessage = async (phone: string, message: string) => {
-    try {
-      // URL da API de WhatsApp (pode ser configurada via variável de ambiente)
-      const whatsappApiUrl = import.meta.env.VITE_WHATSAPP_API_URL || 'http://localhost:3000';
-      
-      // Usar o establishment.id como clientId (ou pode ser configurado separadamente)
-      const clientId = establishment?.id || 'default';
-      
-      const response = await fetch(`${whatsappApiUrl}/send-message`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          clientId: clientId,
-          phone: phone,
-          message: message
-        })
-      });
-
-      const data = await response.json();
-      
-      if (!data.success) {
-        throw new Error(data.error || 'Erro ao enviar mensagem');
-      }
-      
-      return data;
-    } catch (error: any) {
-      console.error('Erro ao enviar mensagem via WhatsApp:', error);
-      throw error;
-    }
-  };
-
   const handleMarkAsReady = async (orderId: string) => {
     try {
       // Buscar o pedido completo para verificar se é entrega
@@ -2076,12 +2041,11 @@ const Orders = () => {
           // Mensagem personalizada
           const message = `🍔 Olá ${order.customer_name || 'Cliente'}! Seu pedido #${order.order_number} está pronto e saiu para entrega! Em breve você receberá seu lanche. Obrigado pela preferência! 🚀`;
           
-          await sendWhatsAppMessage(phone, message);
+          await sendWhatsApp(phone, message);
           toast.success("Pedido marcado como pronto e mensagem enviada ao cliente!");
-        } catch (whatsappError: any) {
+        } catch (whatsappError) {
           // Se falhar ao enviar WhatsApp, ainda marca como pronto
-          console.error('Erro ao enviar mensagem WhatsApp:', whatsappError);
-          toast.success("Pedido marcado como pronto (não foi possível enviar mensagem)");
+          toast.warning(`Pedido marcado como pronto, mas a mensagem não foi enviada: ${(whatsappError as Error).message}`);
         }
       } else {
         toast.success("Pedido marcado como pronto para retirada");

@@ -1,51 +1,28 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { cn } from "@/lib/utils";
+import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
-  Plus,
-  Minus,
   ShoppingCart,
-  Receipt,
-  Search,
-  X,
-  Truck,
-  ChevronDown,
-  ChevronUp
 } from "lucide-react";
 import Sidebar from "@/components/Sidebar";
-import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useSidebarWidth } from "@/hooks/useSidebarWidth";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 import { printReceipt, ReceiptData } from "@/utils/receiptPrinter";
 import { printReceiptNaBrasa } from "@/utils/receiptPrinterNaBrasa";
+import { isNaBrasaName } from "@/lib/tenant";
+import { computeDiscountedPrice, isPromotionActiveNow } from "@/features/pdv/promotions";
+import type { Addon, AppliedPromotion, CartItem, CustomerWithGroups, Product } from "@/features/pdv/types";
 
-function establishmentUsesNaBrasaReceipt(establishmentName: string): boolean {
-  const n = (establishmentName || "").toLowerCase().trim();
-  return n.includes("na brasa") || n.includes("nabrasa") || n === "hamburgueria na brasa";
-}
 import { PixPaymentModal } from "@/components/PixPaymentModal";
 import { CashRequiredModal } from "@/components/CashRequiredModal";
 import { generatePixQrCode } from "@/utils/pixQrCode";
 import { normalizePhoneBRToE164 } from "@/utils/phoneNormalizer";
 import { AddonsModal } from "@/components/AddonsModal";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { checkFreeDeliveryPromotion, registerFreeDeliveryUsage } from "@/utils/freeDeliveryPromotion";
+import { registerFreeDeliveryUsage } from "@/utils/freeDeliveryPromotion";
 import { CreditSaleModal } from "@/components/CreditSaleModal";
 import { useCreditDueDateAlerts } from "@/hooks/useCreditDueDateAlerts";
 import {
@@ -59,48 +36,16 @@ import {
   getFreeSauceCount,
   productSkipsSauceSelection,
 } from "@/utils/sauceRules";
-
-interface Product {
-  id: string;
-  name: string;
-  price: number;
-  description?: string;
-  image_url?: string;
-  category_id?: string;
-  tags?: unknown;
-  customizations?: unknown;
-}
-
-interface CustomerWithGroups {
-  id: string;
-  name: string;
-  phone?: string;
-  address?: string;
-  groups: {
-    id: string;
-    name: string;
-    discount_percentage: number;
-    discount_amount: number;
-  }[];
-}
-
-interface Addon {
-  id: string;
-  name: string;
-  description?: string;
-  price: number;
-  quantity: number;
-}
-
-interface CartItem extends Product {
-  quantity: number;
-  notes?: string;
-  saucePrice?: number;
-  originalPrice?: number; // preço antes da promoção
-  promotionId?: string;
-  promotionName?: string;
-  addons?: Addon[]; // adicionais selecionados
-}
+import { ProductGrid } from "@/features/pdv/ProductGrid";
+import { DrinkSelectionDialog } from "@/features/pdv/DrinkSelectionDialog";
+import { SauceSelectionDialog } from "@/features/pdv/SauceSelectionDialog";
+import { WhatsAppOrderDialog } from "@/features/pdv/WhatsAppOrderDialog";
+import { CashPaymentDialog } from "@/features/pdv/CashPaymentDialog";
+import { CustomerPicker } from "@/features/pdv/CustomerPicker";
+import { DeliveryOptions } from "@/features/pdv/DeliveryOptions";
+import { PaymentOptions } from "@/features/pdv/PaymentOptions";
+import { CartItems } from "@/features/pdv/CartItems";
+import { CartTotals } from "@/features/pdv/CartTotals";
 
 const PDV = () => {
   const navigate = useNavigate();
@@ -139,7 +84,6 @@ const PDV = () => {
   const [pendingProduct, setPendingProduct] = useState<Product | null>(null);
   const [pendingNotes, setPendingNotes] = useState<string | undefined>(undefined);
   const [pendingSaucePrice, setPendingSaucePrice] = useState<number | undefined>(undefined);
-  const [isImporting, setIsImporting] = useState(false);
   const [whatsappDialogOpen, setWhatsappDialogOpen] = useState(false);
   const [whatsappOrderText, setWhatsappOrderText] = useState("");
   const [whatsappSelectedCustomer, setWhatsappSelectedCustomer] = useState<CustomerWithGroups | null>(null);
@@ -1878,7 +1822,7 @@ const PDV = () => {
       }
 
       // Cupom no layout Na Brasa quando for o estabelecimento (mesmo padrão do site)
-      const printFn = establishmentUsesNaBrasaReceipt(establishmentInfo.name)
+      const printFn = isNaBrasaName(establishmentInfo.name)
         ? printReceiptNaBrasa
         : printReceipt;
       await printFn(receiptData);
@@ -2125,7 +2069,7 @@ const PDV = () => {
   const handlePixPaymentConfirmed = async () => {
     // Imprimir comanda após confirmação do PIX
     if (pendingReceiptData) {
-      const printFn = establishmentUsesNaBrasaReceipt(establishmentInfo.name)
+      const printFn = isNaBrasaName(establishmentInfo.name)
         ? printReceiptNaBrasa
         : printReceipt;
       await printFn(pendingReceiptData);
@@ -2265,42 +2209,7 @@ const PDV = () => {
     return { items, total, deliveryFee, paymentMethod, orderType };
   };
 
-  const isPromotionActiveNow = (promotion: any) => {
-    if (!promotion?.active) return false;
-    const now = new Date();
-    const todayStr = now.toISOString().slice(0, 10);
-    const startOk = todayStr >= promotion.start_date;
-    const endOk = todayStr <= promotion.end_date;
-    if (!(startOk && endOk)) return false;
-
-    // Time window optional
-    if (promotion.start_time) {
-      const [sh, sm, ss] = promotion.start_time.split(":").map((v: string) => parseInt(v, 10) || 0);
-      const startMinutes = sh * 60 + sm;
-      const nowMinutes = now.getHours() * 60 + now.getMinutes();
-      if (nowMinutes < startMinutes) return false;
-    }
-    if (promotion.end_time) {
-      const [eh, em, es] = promotion.end_time.split(":").map((v: string) => parseInt(v, 10) || 0);
-      const endMinutes = eh * 60 + em;
-      const nowMinutes = now.getHours() * 60 + now.getMinutes();
-      if (nowMinutes > endMinutes) return false;
-    }
-    return true;
-  };
-
-  const computeDiscountedPrice = (basePrice: number, promotion: any) => {
-    if (!promotion) return basePrice;
-    if (promotion.discount_type === 'percentage') {
-      return Math.max(0, Number(basePrice) * (1 - Number(promotion.discount_value) / 100));
-    }
-    if (promotion.discount_type === 'fixed') {
-      return Math.max(0, Number(basePrice) - Number(promotion.discount_value));
-    }
-    return basePrice;
-  };
-
-  const getAppliedPromotionForProduct = (product: Product) => {
+  const getAppliedPromotionForProduct = (product: Product): AppliedPromotion | null => {
     if (!promotions || promotions.length === 0) return null;
     const applicable = promotions.filter(isPromotionActiveNow).find((p: any) => {
       if (p.type === 'product') {
@@ -2468,7 +2377,7 @@ const PDV = () => {
         createdAt: order?.created_at || new Date().toISOString(),
       };
 
-      const printFn = establishmentUsesNaBrasaReceipt(establishmentInfo.name)
+      const printFn = isNaBrasaName(establishmentInfo.name)
         ? printReceiptNaBrasa
         : printReceipt;
       printFn(receiptData);
@@ -2522,145 +2431,17 @@ const PDV = () => {
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Products Section */}
-            <div className="lg:col-span-2">
-              <Card>
-                <CardHeader>
-                  <div className="flex justify-between items-center">
-                    <CardTitle>Produtos</CardTitle>
-                    <div className="relative w-64">
-                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="pdv-product-search"
-                        placeholder="Buscar produtos..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="pl-10"
-                      />
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  {(() => {
-                    const productsByCategory = getProductsByCategory();
-                    const hasProducts = Object.values(productsByCategory).some(products => products.length > 0);
-
-                    if (!hasProducts) {
-                      return (
-                        <div className="text-center py-8">
-                          <p className="text-muted-foreground">Nenhum produto encontrado</p>
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <div className="space-y-6">
-                        {Object.entries(productsByCategory).map(([categoryName, categoryProducts]) => {
-                          if (categoryProducts.length === 0) return null;
-
-                          return (
-                            <div key={categoryName}>
-                              <h3 className="text-base font-semibold mb-2 text-primary border-b border-border pb-1">
-                                {categoryName}
-                              </h3>
-                              <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-2">
-                                {categoryProducts.map((product) => (
-                                  <Card key={product.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleProductClick(product)}>
-                                    <CardContent className="p-2">
-                                      <div className="space-y-1">
-                                        <h4 className="font-medium text-xs leading-tight line-clamp-2">{product.name}</h4>
-                                        <p className="text-xs text-muted-foreground line-clamp-1">
-                                          {product.description}
-                                        </p>
-                                        <div className="flex justify-between items-center">
-                                          {(() => {
-                                            const applied = getAppliedPromotionForProduct(product);
-                                            if (applied) {
-                                              return (
-                                                <div className="flex items-center gap-2">
-                                                  <span className="font-bold text-primary text-sm">R$ {applied.price.toFixed(2)}</span>
-                                                  <span className="text-xs line-through text-muted-foreground">R$ {product.price.toFixed(2)}</span>
-                                                </div>
-                                              );
-                                            }
-                                            return (
-                                              <span className="font-bold text-primary text-sm">R$ {product.price.toFixed(2)}</span>
-                                            );
-                                          })()}
-                                          <Button
-                                            size="sm"
-                                            onClick={(e) => { e.stopPropagation(); handleProductClick(product); }}
-                                            className="h-6 w-6 p-0"
-                                          >
-                                            <Plus className="h-3 w-3" />
-                                          </Button>
-                                        </div>
-                                        {(() => {
-                                          const applied = getAppliedPromotionForProduct(product);
-                                          return applied ? (
-                                            <div className="text-[10px] text-green-700 dark:text-green-300">Promoção: {applied.promotionName}</div>
-                                          ) : null;
-                                        })()}
-                                      </div>
-                                    </CardContent>
-                                  </Card>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })()}
-
-                  {/* Combos - exibidos por último */}
-                  {combos && combos.length > 0 && (
-                    <div className="mt-6">
-                      <Collapsible open={combosOpen} onOpenChange={setCombosOpen}>
-                        <CollapsibleTrigger className="w-full">
-                          <div className="flex items-center justify-between text-base font-semibold mb-2 text-primary border-b border-border pb-1 hover:opacity-80 transition-opacity cursor-pointer">
-                            <span>Combos</span>
-                            {combosOpen ? (
-                              <ChevronUp className="h-4 w-4" />
-                            ) : (
-                              <ChevronDown className="h-4 w-4" />
-                            )}
-                          </div>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent>
-                          <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-2 mt-2">
-                            {combos
-                              .filter((c: any) => !searchTerm || c.name.toLowerCase().includes(searchTerm.toLowerCase()))
-                              .map((combo: any) => (
-                                <Card key={combo.id} className="cursor-pointer hover:shadow-md transition-shadow">
-                                  <CardContent className="p-2">
-                                    <div className="space-y-1">
-                                      <h4 className="font-medium text-xs leading-tight line-clamp-2">{combo.name}</h4>
-                                      <div className="text-[11px] text-muted-foreground line-clamp-2">
-                                        {(combo.combo_items?.length || 0)} item(s)
-                                      </div>
-                                      <div className="flex justify-between items-center">
-                                        <span className="font-bold text-primary text-sm">
-                                          R$ {Number(combo.price || 0).toFixed(2)}
-                                        </span>
-                                        <Button
-                                          size="sm"
-                                          onClick={() => addComboToCart(combo)}
-                                          className="h-6 w-6 p-0">
-                                          <Plus className="h-3 w-3" />
-                                        </Button>
-                                      </div>
-                                    </div>
-                                  </CardContent>
-                                </Card>
-                              ))}
-                          </div>
-                        </CollapsibleContent>
-                      </Collapsible>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
+            <ProductGrid
+              searchTerm={searchTerm}
+              setSearchTerm={setSearchTerm}
+              combosOpen={combosOpen}
+              setCombosOpen={setCombosOpen}
+              combos={combos}
+              handleProductClick={handleProductClick}
+              addComboToCart={addComboToCart}
+              getProductsByCategory={getProductsByCategory}
+              getAppliedPromotionForProduct={getAppliedPromotionForProduct}
+            />
 
             {/* Cart Section */}
             <div>
@@ -2673,285 +2454,51 @@ const PDV = () => {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {/* Customer Search - Unified */}
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium">Cliente</Label>
-                    <div className="relative">
-                      <Input
-                        placeholder="Nome do cliente ou buscar cadastrado..."
-                        value={customerSearch}
-                        onChange={(e) => {
-                          setCustomerSearch(e.target.value);
-                          setCustomerName(e.target.value);
-                          setShowCustomerDropdown(e.target.value.length > 0);
-                          if (e.target.value === "") {
-                            setSelectedCustomer(null);
-                          }
-                        }}
-                        onFocus={() => setShowCustomerDropdown(customerSearch.length > 0)}
-                      />
-
-                      {showCustomerDropdown && getFilteredCustomers().length > 0 && (
-                        <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg max-h-48 overflow-y-auto">
-                          {getFilteredCustomers().map((customer) => (
-                            <div
-                              key={customer.id}
-                              className="p-2 hover:bg-accent cursor-pointer"
-                              onClick={() => selectCustomer(customer)}
-                            >
-                              <div className="flex justify-between items-center">
-                                <div>
-                                  <p className="text-sm font-medium">{customer.name}</p>
-                                  {customer.phone && (
-                                    <p className="text-xs text-muted-foreground">{customer.phone}</p>
-                                  )}
-                                </div>
-                                {customer.groups.length > 0 && (
-                                  <div className="flex flex-wrap gap-1">
-                                    {customer.groups.map((group) => (
-                                      <Badge key={group.id} variant="secondary" className="text-xs">
-                                        {group.discount_percentage > 0 && `${group.discount_percentage}%`}
-                                        {group.discount_amount > 0 && `R$ ${group.discount_amount}`}
-                                      </Badge>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {selectedCustomer && (
-                      <div className="p-2 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded">
-                        <div className="flex justify-between items-center">
-                          <div>
-                            <p className="text-sm font-medium text-green-800 dark:text-green-200">
-                              {selectedCustomer.name}
-                            </p>
-                            {selectedCustomer.phone && (
-                              <p className="text-xs text-green-600 dark:text-green-400">{selectedCustomer.phone}</p>
-                            )}
-                          </div>
-                          {selectedCustomer.groups.length > 0 && (
-                            <div className="flex flex-wrap gap-1">
-                              {selectedCustomer.groups.map((group) => (
-                                <Badge key={group.id} variant="secondary" className="text-xs">
-                                  {group.discount_percentage > 0 && `${group.discount_percentage}%`}
-                                  {group.discount_amount > 0 && `R$ ${group.discount_amount}`}
-                                </Badge>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {!selectedCustomer && customerPhone && (
-                      <Input
-                        placeholder="Telefone (opcional)"
-                        value={customerPhone}
-                        onChange={(e) => setCustomerPhone(e.target.value)}
-                      />
-                    )}
-                  </div>
+                  <CustomerPicker
+                    customerPhone={customerPhone}
+                    setCustomerPhone={setCustomerPhone}
+                    setCustomerName={setCustomerName}
+                    customerSearch={customerSearch}
+                    setCustomerSearch={setCustomerSearch}
+                    selectedCustomer={selectedCustomer}
+                    setSelectedCustomer={setSelectedCustomer}
+                    showCustomerDropdown={showCustomerDropdown}
+                    setShowCustomerDropdown={setShowCustomerDropdown}
+                    getFilteredCustomers={getFilteredCustomers}
+                    selectCustomer={selectCustomer}
+                  />
 
                   {/* Delivery Toggle */}
-                  <div className="flex items-center justify-between p-3 border rounded">
-                    <div className="flex items-center space-x-2">
-                      <Truck className="h-4 w-4" />
-                      <Label htmlFor="delivery-toggle">Incluir entrega</Label>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {/* Reserva de espaço para não empurrar o switch ao mostrar o valor */}
-                      <span className={cn("text-sm text-muted-foreground w-16 text-right transition-opacity", includeDelivery ? "opacity-100" : "opacity-0")}>
-                        R$ {deliveryFee.toFixed(2)}
-                      </span>
-                      <Switch
-                        id="delivery-toggle"
-                        checked={includeDelivery}
-                        onCheckedChange={async (checked) => {
-                          setIncludeDelivery(checked);
-                          if (checked) {
-                            loadDeliveryBoys();
-                            // Verificar se há promoção de frete grátis ativa
-                            if (establishmentId) {
-                              const promotionId = await checkFreeDeliveryPromotion(establishmentId);
-                              setFreeDeliveryPromotionId(promotionId);
-                              if (promotionId) {
-                                toast.success("Frete grátis aplicado!");
-                              }
-                            }
-                          } else {
-                            setSelectedDeliveryBoy("");
-                            setFreeDeliveryPromotionId(null);
-                            setDeliveryFee(Number((establishmentSettings as any)?.delivery_fee) || 0);
-                          }
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Delivery Boy Selection */}
-                  {includeDelivery && (
-                    <div className="space-y-2">
-                      <Label htmlFor="delivery-boy" className="text-sm font-medium">Motoboy</Label>
-                      {deliveryBoys.length === 0 ? (
-                        <div className="p-3 border rounded-lg bg-muted/50">
-                          <p className="text-sm text-muted-foreground">
-                            Nenhum motoboy cadastrado. Cadastre em Configurações → Delivery
-                          </p>
-                        </div>
-                      ) : (
-                        <Select
-                          value={selectedDeliveryBoy || undefined}
-                          onValueChange={(boyId) => {
-                            setSelectedDeliveryBoy(boyId);
-                            const boy = deliveryBoys.find((b) => b.id === boyId);
-                            if (boy) {
-                              setDeliveryFee(Number(boy.delivery_fee) || 0);
-                            } else {
-                              setDeliveryFee(Number((establishmentSettings as any)?.delivery_fee) || 0);
-                            }
-                          }}
-                        >
-                          <SelectTrigger id="delivery-boy">
-                            <SelectValue placeholder="Selecione o motoboy" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {deliveryBoys.map((boy) => (
-                              <SelectItem key={boy.id} value={boy.id}>
-                                {boy.name}
-                                {boy.daily_rate > 0 && ` (Diária: R$ ${boy.daily_rate.toFixed(2)})`}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    </div>
-                  )}
+                  <DeliveryOptions
+                    includeDelivery={includeDelivery}
+                    setIncludeDelivery={setIncludeDelivery}
+                    deliveryFee={deliveryFee}
+                    setDeliveryFee={setDeliveryFee}
+                    establishmentSettings={establishmentSettings}
+                    establishmentId={establishmentId}
+                    setFreeDeliveryPromotionId={setFreeDeliveryPromotionId}
+                    deliveryBoys={deliveryBoys}
+                    selectedDeliveryBoy={selectedDeliveryBoy}
+                    setSelectedDeliveryBoy={setSelectedDeliveryBoy}
+                    loadDeliveryBoys={loadDeliveryBoys}
+                  />
 
                   {/* Payment Method - apenas quando não está usando pagamento dividido */}
-                  {!useSplitPayment && (
-                    <div className="space-y-2">
-                      <Label className="text-sm font-medium">Forma de Pagamento</Label>
-                      <select
-                        value={paymentMethod}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <option value="">Selecione...</option>
-                        <option value="dinheiro">Dinheiro</option>
-                        <option value="cartao">Cartão</option>
-                        <option value="pix">PIX</option>
-                      </select>
-                    </div>
-                  )}
-
-                  {/* Pagamento em duas formas */}
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="useSplitPayment"
-                      checked={useSplitPayment}
-                      onCheckedChange={(checked) => {
-                        setUseSplitPayment(checked === true);
-                        if (checked !== true) {
-                          // Limpar campos de pagamento dividido ao desativar
-                          setPaymentMethod("");
-                          setPaymentMethod2("");
-                          setPaymentAmount1("");
-                          setPaymentAmount2("");
-                        } else {
-                          // Ao ativar pagamento dividido, definir dinheiro como padrão para a primeira forma
-                          if (!paymentMethod) {
-                            setPaymentMethod("dinheiro");
-                          }
-                          // Limpar valores ao ativar pagamento dividido
-                          const total = selectedCustomer && selectedCustomer.groups.length > 0 ? calculateDiscountedTotal() : calculateTotal();
-                          setPaymentAmount1("");
-                          setPaymentAmount2("");
-                        }
-                      }}
-                    />
-                    <Label htmlFor="useSplitPayment" className="text-sm font-normal cursor-pointer">
-                      Pagamento em duas formas (ex.: dinheiro + PIX)
-                    </Label>
-                  </div>
-
-                  {useSplitPayment && (
-                    <div className="space-y-3 p-3 border rounded-md bg-muted/40">
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <Label className="text-xs">1ª forma</Label>
-                          <select
-                            value={paymentMethod || "dinheiro"}
-                            onChange={(e) => setPaymentMethod(e.target.value)}
-                            className="flex h-9 w-full rounded-md border border-input bg-background px-2 py-1 text-sm"
-                          >
-                            <option value="dinheiro">Dinheiro</option>
-                            <option value="cartao">Cartão</option>
-                            <option value="pix">PIX</option>
-                          </select>
-                        </div>
-                        <div>
-                          <Label className="text-xs">Valor 1 (R$)</Label>
-                          <Input
-                            type="text"
-                            inputMode="decimal"
-                            placeholder="0,00"
-                            value={paymentAmount1}
-                            onChange={(e) => {
-                              setPaymentAmount1(e.target.value);
-                              const total = selectedCustomer && selectedCustomer.groups.length > 0 ? calculateDiscountedTotal() : calculateTotal();
-                              const v1 = parseFloat(e.target.value.replace(",", ".")) || 0;
-                              if (v1 > 0 && v1 < total) setPaymentAmount2((total - v1).toFixed(2));
-                            }}
-                            className="h-9"
-                          />
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <Label className="text-xs">2ª forma</Label>
-                          <select
-                            value={paymentMethod2}
-                            onChange={(e) => setPaymentMethod2(e.target.value)}
-                            className="flex h-9 w-full rounded-md border border-input bg-background px-2 py-1 text-sm"
-                          >
-                            <option value="">Selecione...</option>
-                            <option value="dinheiro">Dinheiro</option>
-                            <option value="cartao">Cartão</option>
-                            <option value="pix">PIX</option>
-                          </select>
-                        </div>
-                        <div>
-                          <Label className="text-xs">Valor 2 (R$)</Label>
-                          <Input
-                            type="text"
-                            inputMode="decimal"
-                            placeholder="0,00"
-                            value={paymentAmount2}
-                            onChange={(e) => {
-                              setPaymentAmount2(e.target.value);
-                              const total = selectedCustomer && selectedCustomer.groups.length > 0 ? calculateDiscountedTotal() : calculateTotal();
-                              const v2 = parseFloat(e.target.value.replace(",", ".")) || 0;
-                              if (v2 > 0 && v2 < total) setPaymentAmount1((total - v2).toFixed(2));
-                            }}
-                            className="h-9"
-                          />
-                        </div>
-                      </div>
-                      {paymentAmount1 && paymentAmount2 && (() => {
-                        const total = selectedCustomer && selectedCustomer.groups.length > 0 ? calculateDiscountedTotal() : calculateTotal();
-                        const v1 = parseFloat(String(paymentAmount1).replace(",", ".")) || 0;
-                        const v2 = parseFloat(String(paymentAmount2).replace(",", ".")) || 0;
-                        const diff = Math.abs(v1 + v2 - total);
-                        return diff > 0.01 ? (
-                          <p className="text-xs text-red-600">Soma deve ser R$ {total.toFixed(2)}</p>
-                        ) : null;
-                      })()}
-                    </div>
-                  )}
+                  <PaymentOptions
+                    selectedCustomer={selectedCustomer}
+                    paymentMethod={paymentMethod}
+                    setPaymentMethod={setPaymentMethod}
+                    useSplitPayment={useSplitPayment}
+                    setUseSplitPayment={setUseSplitPayment}
+                    paymentMethod2={paymentMethod2}
+                    setPaymentMethod2={setPaymentMethod2}
+                    paymentAmount1={paymentAmount1}
+                    setPaymentAmount1={setPaymentAmount1}
+                    paymentAmount2={paymentAmount2}
+                    setPaymentAmount2={setPaymentAmount2}
+                    calculateDiscountedTotal={calculateDiscountedTotal}
+                    calculateTotal={calculateTotal}
+                  />
 
                   {/* General Instructions */}
                   <div className="space-y-2">
@@ -2967,154 +2514,30 @@ const PDV = () => {
                   </div>
 
                   {/* Cart Items */}
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {cart.map((item, idx) => {
-                      const itemAddonsKey = item.addons && item.addons.length > 0
-                        ? item.addons.map(a => `${a.id}-${a.quantity}`).sort().join(',')
-                        : '';
-                      const itemKey = `${item.id}-${item.notes || ''}-${itemAddonsKey}-${idx}`;
-                      return (
-                        <div key={itemKey} className="flex items-center justify-between p-2 border rounded">
-                          <div className="flex-1">
-                            <p className="text-sm font-medium">{item.name}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {item.originalPrice ? (
-                                <>
-                                  <span className="font-semibold text-green-700 dark:text-green-300">R$ {item.price.toFixed(2)}</span>
-                                  <span className="ml-2 line-through">R$ {Number(item.originalPrice).toFixed(2)}</span>
-                                </>
-                              ) : (
-                                <>R$ {item.price.toFixed(2)}</>
-                              )}
-                              {item.saucePrice ? ` + R$ ${item.saucePrice.toFixed(2)} (molhos)` : ''}
-                              {item.addons && item.addons.length > 0 && (
-                                <>
-                                  {' + R$ '}
-                                  {item.addons.reduce((sum, addon) => sum + (addon.price * addon.quantity), 0).toFixed(2)}
-                                  {' (adicionais)'}
-                                </>
-                              )}
-                              {' cada'}
-                            </p>
-                            {item.addons && item.addons.length > 0 && (
-                              <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                                Adicionais: {item.addons.map(a => `${a.quantity}x ${a.name}`).join(', ')}
-                              </p>
-                            )}
-                            {item.promotionName && (
-                              <p className="text-[10px] text-green-700 dark:text-green-300">Promoção: {item.promotionName}</p>
-                            )}
-                            {item.notes && (
-                              <p className="text-xs text-orange-600 mt-1">
-                                {item.notes}
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="flex items-center space-x-2">
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              className="h-6 w-6"
-                              onClick={() => updateQuantity(item.id, item.notes, item.quantity - 1, item.addons)}
-                            >
-                              <Minus className="h-3 w-3" />
-                            </Button>
-
-                            <span className="text-sm w-8 text-center">{item.quantity}</span>
-
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              className="h-6 w-6"
-                              onClick={() => updateQuantity(item.id, item.notes, item.quantity + 1, item.addons)}
-                            >
-                              <Plus className="h-3 w-3" />
-                            </Button>
-
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-6 w-6"
-                              onClick={() => removeFromCart(item.id, item.notes, item.addons)}
-                            >
-                              <X className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {cart.length === 0 && (
-                    <div className="text-center py-8">
-                      <p className="text-muted-foreground">Carrinho vazio</p>
-                    </div>
-                  )}
+                  <CartItems
+                    cart={cart}
+                    updateQuantity={updateQuantity}
+                    removeFromCart={removeFromCart}
+                  />
 
                   {/* Total */}
-                  {cart.length > 0 && (
-                    <div className="border-t pt-4 space-y-4">
-                      <div className="space-y-2">
-                        <div className="flex justify-between">
-                          <span>Subtotal:</span>
-                          <span>R$ {calculateSubtotal().toFixed(2)}</span>
-                        </div>
-                        {includeDelivery && (
-                          <div className="flex justify-between">
-                            <span>Taxa de entrega:</span>
-                            <span>
-                              {freeDeliveryPromotionId ? (
-                                <span className="text-green-600 font-semibold">Grátis</span>
-                              ) : (
-                                `R$ ${deliveryFee.toFixed(2)}`
-                              )}
-                            </span>
-                          </div>
-                        )}
-                        {selectedCustomer && selectedCustomer.groups.length > 0 && (() => {
-                          const discount = getCustomerDiscount();
-                          const subtotal = calculateSubtotal();
-                          let discountValue = 0;
-                          if (discount.percentage > 0) {
-                            discountValue = subtotal * (discount.percentage / 100);
-                          }
-                          if (discount.amount > 0) {
-                            discountValue = Math.max(discountValue, discount.amount);
-                          }
-
-                          return discountValue > 0 ? (
-                            <div className="flex justify-between text-green-600">
-                              <span>Desconto do grupo:</span>
-                              <span>- R$ {discountValue.toFixed(2)}</span>
-                            </div>
-                          ) : null;
-                        })()}
-                        <div className="flex justify-between text-lg font-bold border-t pt-2">
-                          <span>Total:</span>
-                          <span>R$ {selectedCustomer && selectedCustomer.groups.length > 0 ? calculateDiscountedTotal().toFixed(2) : calculateTotal().toFixed(2)}</span>
-                        </div>
-                      </div>
-
-                      <Button
-                        className="w-full"
-                        onClick={() => {
-                          const total = selectedCustomer && selectedCustomer.groups.length > 0 ?
-                            calculateDiscountedTotal() : calculateTotal();
-                          if (!useSplitPayment && paymentMethod === 'dinheiro') {
-                            setCashGiven(Number(total));
-                            setCashChange(0);
-                            setShowCashModal(true);
-                          } else {
-                            handleCheckout();
-                          }
-                        }}
-                      >
-                        <Receipt className="mr-2 h-4 w-4" />
-                        Finalizar Venda
-                      </Button>
-                    </div>
-                  )}
+                  <CartTotals
+                    cart={cart}
+                    deliveryFee={deliveryFee}
+                    includeDelivery={includeDelivery}
+                    freeDeliveryPromotionId={freeDeliveryPromotionId}
+                    selectedCustomer={selectedCustomer}
+                    paymentMethod={paymentMethod}
+                    useSplitPayment={useSplitPayment}
+                    setShowCashModal={setShowCashModal}
+                    setCashGiven={setCashGiven}
+                    setCashChange={setCashChange}
+                    getCustomerDiscount={getCustomerDiscount}
+                    calculateDiscountedTotal={calculateDiscountedTotal}
+                    calculateSubtotal={calculateSubtotal}
+                    calculateTotal={calculateTotal}
+                    handleCheckout={handleCheckout}
+                  />
                 </CardContent>
               </Card>
             </div>
@@ -3123,300 +2546,64 @@ const PDV = () => {
       </main>
 
       {/* Drink Selection Dialog */}
-      <Dialog open={showDrinkDialog} onOpenChange={setShowDrinkDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Escolha da Bebida</DialogTitle>
-            <DialogDescription>
-              {pendingComboAsProduct?.name} - Selecione a bebida desejada
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-3 max-h-96 overflow-y-auto">
-              <Label className="text-sm font-medium">Bebidas disponíveis:</Label>
-              {products.filter(p => isComboDrink(p)).map((drink) => (
-                <div
-                  key={drink.id}
-                  className={`flex items-center justify-between p-3 border rounded-lg cursor-pointer transition-colors ${selectedDrink?.id === drink.id
-                    ? 'bg-primary text-primary-foreground'
-                    : 'hover:bg-accent'
-                    }`}
-                  onClick={() => setSelectedDrink(drink)}
-                >
-                  <div className="flex items-center space-x-3">
-                    <div className={`w-4 h-4 rounded-full border-2 ${selectedDrink?.id === drink.id
-                      ? 'bg-primary-foreground border-primary-foreground'
-                      : 'border-current'
-                      }`}>
-                      {selectedDrink?.id === drink.id && (
-                        <div className="w-full h-full rounded-full bg-primary-foreground" />
-                      )}
-                    </div>
-                    <div>
-                      <Label className={`text-sm font-medium cursor-pointer ${selectedDrink?.id === drink.id ? 'text-primary-foreground' : ''
-                        }`}>
-                        {drink.name}
-                      </Label>
-                      <p className={`text-xs ${selectedDrink?.id === drink.id ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
-                        R$ {drink.price.toFixed(2)}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-              {products.filter(p => isComboDrink(p)).length === 0 && (
-                <p className="text-sm text-muted-foreground text-center py-4">
-                  Nenhuma bebida disponível para combos
-                </p>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => {
-                setShowDrinkDialog(false);
-                setSelectedDrink(null);
-                setComboDrinkItem(null);
-                setPendingComboAsProduct(null);
-              }}>
-                Cancelar
-              </Button>
-              <Button onClick={handleDrinkConfirm} disabled={!selectedDrink}>
-                Continuar
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <DrinkSelectionDialog
+        showDrinkDialog={showDrinkDialog}
+        setShowDrinkDialog={setShowDrinkDialog}
+        pendingComboAsProduct={pendingComboAsProduct}
+        products={products}
+        isComboDrink={isComboDrink}
+        selectedDrink={selectedDrink}
+        setSelectedDrink={setSelectedDrink}
+        setComboDrinkItem={setComboDrinkItem}
+        setPendingComboAsProduct={setPendingComboAsProduct}
+        handleDrinkConfirm={handleDrinkConfirm}
+      />
 
       {/* Sauce Selection Dialog */}
-      <Dialog open={showSauceDialog} onOpenChange={setShowSauceDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Escolha dos Molhos</DialogTitle>
-            <DialogDescription>
-              {selectedProduct?.name} - {freeSauceCountFor(selectedProduct)} molho{freeSauceCountFor(selectedProduct) === 1 ? '' : 's'} grátis, R$ 2,00 por adicional
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-3">
-              <Label className="text-sm font-medium">Molhos disponíveis:</Label>
-              {sauceOptions.map((sauce) => (
-                <div key={sauce} className="flex items-center space-x-2">
-                  <Checkbox
-                    id={sauce}
-                    checked={selectedSauces.includes(sauce)}
-                    onCheckedChange={(checked) => handleSauceToggle(sauce, !!checked)}
-                  />
-                  <Label htmlFor={sauce} className="text-sm cursor-pointer">
-                    {sauce}
-                  </Label>
-                </div>
-              ))}
-            </div>
-
-            {selectedSauces.length > 0 && (
-              <div className="p-3 bg-muted rounded-lg">
-                <p className="text-sm font-medium">Molhos selecionados: {selectedSauces.length}</p>
-                <p className="text-xs text-muted-foreground">
-                  Grátis: {freeSauceCountFor(selectedProduct)} |
-                  Pagos: {Math.max(0, selectedSauces.length - freeSauceCountFor(selectedProduct))} |
-                  Valor extra: R$ {selectedProduct ? calculateSaucePrice(selectedProduct, selectedSauces).toFixed(2) : '0.00'}
-                </p>
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="custom-sauce">Observação adicional:</Label>
-              <Textarea
-                id="custom-sauce"
-                placeholder="Ex: Pouco molho, molho à parte, etc..."
-                value={sauceNote}
-                onChange={(e) => setSauceNote(e.target.value)}
-                rows={2}
-              />
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowSauceDialog(false)}>
-                Cancelar
-              </Button>
-              <Button onClick={handleSauceConfirm}>
-                Adicionar ao Carrinho
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <SauceSelectionDialog
+        showSauceDialog={showSauceDialog}
+        setShowSauceDialog={setShowSauceDialog}
+        selectedProduct={selectedProduct}
+        freeSauceCountFor={freeSauceCountFor}
+        sauceOptions={sauceOptions}
+        selectedSauces={selectedSauces}
+        handleSauceToggle={handleSauceToggle}
+        calculateSaucePrice={calculateSaucePrice}
+        sauceNote={sauceNote}
+        setSauceNote={setSauceNote}
+        handleSauceConfirm={handleSauceConfirm}
+      />
 
       {/* WhatsApp Order Dialog */}
-      <Dialog open={whatsappDialogOpen} onOpenChange={setWhatsappDialogOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Receipt className="h-5 w-5" />
-              Importar Pedido do WhatsApp (F9)
-            </DialogTitle>
-            <DialogDescription>
-              Cole o texto do pedido recebido pelo WhatsApp. O sistema irá processar e imprimir automaticamente.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            {/* Customer Search in WhatsApp Dialog */}
-            <div className="space-y-2">
-              <Label htmlFor="whatsapp-customer">Cliente (opcional)</Label>
-              <div className="relative">
-                <Input
-                  id="whatsapp-customer"
-                  placeholder="Buscar cliente cadastrado ou digitar nome..."
-                  value={whatsappCustomerSearch}
-                  onChange={(e) => {
-                    setWhatsappCustomerSearch(e.target.value);
-                    setShowWhatsappCustomerDropdown(e.target.value.length > 0);
-                    if (e.target.value === "") {
-                      setWhatsappSelectedCustomer(null);
-                    }
-                  }}
-                  onFocus={() => setShowWhatsappCustomerDropdown(whatsappCustomerSearch.length > 0)}
-                />
-
-                {showWhatsappCustomerDropdown && getWhatsappFilteredCustomers().length > 0 && (
-                  <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg max-h-48 overflow-y-auto">
-                    {getWhatsappFilteredCustomers().map((customer) => (
-                      <div
-                        key={customer.id}
-                        className="p-2 hover:bg-accent cursor-pointer"
-                        onClick={() => selectWhatsappCustomer(customer)}
-                      >
-                        <div className="flex justify-between items-center">
-                          <div>
-                            <p className="text-sm font-medium">{customer.name}</p>
-                            {customer.phone && (
-                              <p className="text-xs text-muted-foreground">{customer.phone}</p>
-                            )}
-                          </div>
-                          {customer.groups.length > 0 && (
-                            <div className="flex flex-wrap gap-1">
-                              {customer.groups.map((group) => (
-                                <Badge key={group.id} variant="secondary" className="text-xs">
-                                  {group.discount_percentage > 0 && `${group.discount_percentage}%`}
-                                  {group.discount_amount > 0 && `R$ ${group.discount_amount}`}
-                                </Badge>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {whatsappSelectedCustomer && (
-                <div className="p-2 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded">
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <p className="text-sm font-medium text-green-800 dark:text-green-200">
-                        Cliente selecionado: {whatsappSelectedCustomer.name}
-                      </p>
-                      {whatsappSelectedCustomer.phone && (
-                        <p className="text-xs text-green-600 dark:text-green-400">{whatsappSelectedCustomer.phone}</p>
-                      )}
-                    </div>
-                    {whatsappSelectedCustomer.groups.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {whatsappSelectedCustomer.groups.map((group) => (
-                          <Badge key={group.id} variant="secondary" className="text-xs">
-                            {group.name}: {group.discount_percentage > 0 && `${group.discount_percentage}%`}
-                            {group.discount_amount > 0 && `R$ ${group.discount_amount}`}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="whatsapp-order">Pedido do WhatsApp</Label>
-              <Textarea
-                id="whatsapp-order"
-                placeholder="Cole aqui o pedido completo recebido pelo WhatsApp..."
-                value={whatsappOrderText}
-                onChange={(e) => setWhatsappOrderText(e.target.value)}
-                className="min-h-[300px] font-mono text-sm"
-              />
-            </div>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => {
-                  setWhatsappDialogOpen(false);
-                  setWhatsappOrderText("");
-                  setWhatsappSelectedCustomer(null);
-                  setWhatsappCustomerSearch("");
-                }}
-              >
-                Cancelar
-              </Button>
-              <Button className="flex-1" onClick={handleWhatsAppOrderSubmit}>
-                <Receipt className="mr-2 h-4 w-4" />
-                Processar e Imprimir
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <WhatsAppOrderDialog
+        whatsappDialogOpen={whatsappDialogOpen}
+        setWhatsappDialogOpen={setWhatsappDialogOpen}
+        whatsappOrderText={whatsappOrderText}
+        setWhatsappOrderText={setWhatsappOrderText}
+        whatsappSelectedCustomer={whatsappSelectedCustomer}
+        setWhatsappSelectedCustomer={setWhatsappSelectedCustomer}
+        whatsappCustomerSearch={whatsappCustomerSearch}
+        setWhatsappCustomerSearch={setWhatsappCustomerSearch}
+        showWhatsappCustomerDropdown={showWhatsappCustomerDropdown}
+        setShowWhatsappCustomerDropdown={setShowWhatsappCustomerDropdown}
+        getWhatsappFilteredCustomers={getWhatsappFilteredCustomers}
+        selectWhatsappCustomer={selectWhatsappCustomer}
+        handleWhatsAppOrderSubmit={handleWhatsAppOrderSubmit}
+      />
 
       {/* Cash Payment Dialog */}
-      <Dialog open={showCashModal} onOpenChange={setShowCashModal}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Pagamento em Dinheiro</DialogTitle>
-            <DialogDescription>
-              Informe o valor recebido para calcular o troco automaticamente.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label>Total da venda</Label>
-              <div className="mt-1 text-lg font-semibold">
-                R$ {(selectedCustomer && selectedCustomer.groups.length > 0 ? calculateDiscountedTotal() : calculateTotal()).toFixed(2)}
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="cash-given">Valor recebido</Label>
-              <Input
-                id="cash-given"
-                type="number"
-                step="0.01"
-                value={Number.isNaN(cashGiven) ? '' : cashGiven}
-                onChange={(e) => {
-                  const val = parseFloat(e.target.value || '0');
-                  setCashGiven(val);
-                  const total = selectedCustomer && selectedCustomer.groups.length > 0 ? calculateDiscountedTotal() : calculateTotal();
-                  setCashChange(Math.max(0, val - Number(total)));
-                }}
-              />
-            </div>
-            <div>
-              <Label>Troco</Label>
-              <div className="mt-1 text-lg font-semibold">
-                R$ {Math.max(0, cashChange).toFixed(2)}
-              </div>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowCashModal(false)}>Cancelar</Button>
-              <Button onClick={() => {
-                // Confirma e finaliza
-                setShowCashModal(false);
-                handleCheckout();
-              }}>Confirmar e Finalizar</Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <CashPaymentDialog
+        showCashModal={showCashModal}
+        setShowCashModal={setShowCashModal}
+        selectedCustomer={selectedCustomer}
+        calculateDiscountedTotal={calculateDiscountedTotal}
+        calculateTotal={calculateTotal}
+        cashGiven={cashGiven}
+        setCashGiven={setCashGiven}
+        cashChange={cashChange}
+        setCashChange={setCashChange}
+        handleCheckout={handleCheckout}
+      />
 
       <AddonsModal
         open={showAddonsModal}

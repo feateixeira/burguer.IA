@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { useState, useEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -245,7 +246,7 @@ const MenuPublic = () => {
   
   // Menu customization
   const menuCustomization = {
-    primaryColor: "#3b82f6",
+    primaryColor: "#0e5d45",
     secondaryColor: "#8b5cf6",
     backgroundColor: "#ffffff",
     backgroundColorTransparent: false,
@@ -1134,8 +1135,8 @@ const MenuPublic = () => {
         <Card className="max-w-md w-full">
           <CardContent className="pt-6">
             <div className="text-center">
-              <div className="mx-auto w-16 h-16 bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center mb-4">
-                <CheckCircle2 className="h-10 w-10 text-green-600 dark:text-green-400" />
+              <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-4">
+                <CheckCircle2 className="h-10 w-10 text-green-600" />
               </div>
               <h2 className="text-2xl font-bold mb-2">Pedido Realizado!</h2>
               <p className="text-muted-foreground mb-4">
@@ -1143,7 +1144,7 @@ const MenuPublic = () => {
               </p>
               {orderSuccessOutsideHours && (
                 <p
-                  className="text-sm text-left rounded-lg border border-sky-500/40 bg-sky-500/10 dark:bg-sky-950/35 text-sky-950 dark:text-sky-100 p-3 mb-4 leading-snug"
+                  className="text-sm text-left rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-950 p-3 mb-4 leading-snug"
                   role="status"
                 >
                   {OUTSIDE_BUSINESS_HOURS_ORDER_NOTICE}
@@ -1266,31 +1267,31 @@ const MenuPublic = () => {
         {!hoursLoading && establishment && hasBusinessHoursConfig && (
           <div className={`mb-6 p-4 rounded-lg border flex items-center gap-3 ${
             isOpen 
-              ? "bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800" 
-              : "bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-800"
+              ? "bg-green-50 border-green-200" 
+              : "bg-red-50 border-red-200"
           }`}>
             <Circle className={`h-5 w-5 flex-shrink-0 ${
-              isOpen ? "text-green-600 dark:text-green-500 fill-green-600 dark:fill-green-500" : "text-red-600 dark:text-red-500 fill-red-600 dark:fill-red-500"
+              isOpen ? "text-green-600 fill-green-600" : "text-red-600 fill-red-600"
             }`} />
             <div className="flex-1">
               {isOpen ? (
                 <>
-                  <p className="font-medium text-green-900 dark:text-green-100">
+                  <p className="font-medium text-green-900">
                     Aberto agora
                     {nextCloseAt && `, fecha às ${formatTime(nextCloseAt, establishment.timezone || "America/Sao_Paulo")}`}
                   </p>
                 </>
               ) : (
                 <>
-                  <p className="font-medium text-red-900 dark:text-red-100">
+                  <p className="font-medium text-red-900">
                     Fechado agora
                   </p>
                   {nextOpenAt && (
-                    <p className="text-sm text-red-800 dark:text-red-200">
+                    <p className="text-sm text-red-800">
                       Próxima abertura: {formatDateTime(nextOpenAt, establishment.timezone || "America/Sao_Paulo")}
                     </p>
                   )}
-                  <p className="text-sm text-red-800 dark:text-red-200 mt-1 leading-snug">
+                  <p className="text-sm text-red-800 mt-1 leading-snug">
                     {OUTSIDE_BUSINESS_HOURS_ORDER_NOTICE}
                   </p>
                 </>
@@ -1428,7 +1429,7 @@ const MenuPublic = () => {
                 {(() => {
                   const applied = getAppliedPromotionForProduct(product);
                   return applied ? (
-                    <div className="text-xs text-green-700 dark:text-green-300 font-medium mb-2">Promoção: {applied.promotionName}</div>
+                    <div className="text-xs text-green-700 font-medium mb-2">Promoção: {applied.promotionName}</div>
                   ) : null;
                 })()}
                 {product.description && (
@@ -1443,13 +1444,13 @@ const MenuPublic = () => {
                       if (applied) {
                         return (
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-primary text-lg">R$ {applied.price.toFixed(2)}</span>
-                            <span className="text-sm line-through text-muted-foreground">R$ {product.price.toFixed(2)}</span>
+                            <span className="font-bold text-primary text-lg">{formatCurrency(applied.price)}</span>
+                            <span className="text-sm line-through text-muted-foreground">{formatCurrency(product.price)}</span>
                           </div>
                         );
                       }
                       return (
-                        <span className="font-bold text-primary text-lg">R$ {Number(product.price).toFixed(2)}</span>
+                        <span className="font-bold text-primary text-lg">{formatCurrency(Number(product.price))}</span>
                       );
                     })()}
                   </span>
@@ -1562,10 +1563,10 @@ const MenuPublic = () => {
                                 className="text-sm sm:text-base font-bold tabular-nums leading-tight"
                                 style={{ color: menuCustomization.primaryColor }}
                               >
-                                R$ {itemTotalPrice.toFixed(2)}
+                                {formatCurrency(itemTotalPrice)}
                               </p>
                               <p className="text-[10px] sm:text-xs text-muted-foreground tabular-nums">
-                                R$ {(item.price + itemAddonsPrice).toFixed(2)} un.
+                                {formatCurrency((item.price + itemAddonsPrice))} un.
                               </p>
                             </div>
                           </div>
@@ -1712,10 +1713,10 @@ const MenuPublic = () => {
             <div className="space-y-3 sm:space-y-4">
             {!hoursLoading && !isOpen && (
               <div
-                className="flex gap-2.5 rounded-lg border border-amber-500/50 bg-amber-500/12 dark:bg-amber-950/40 p-2.5 sm:p-3 text-xs sm:text-sm text-amber-950 dark:text-amber-50"
+                className="flex gap-2.5 rounded-lg border border-amber-500/50 bg-amber-500/12 p-2.5 sm:p-3 text-xs sm:text-sm text-amber-950"
                 role="alert"
               >
-                <Info className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-amber-700 dark:text-amber-400 mt-0.5" aria-hidden />
+                <Info className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-amber-700 mt-0.5" aria-hidden />
                 <p className="leading-snug font-medium">{OUTSIDE_BUSINESS_HOURS_ORDER_NOTICE}</p>
               </div>
             )}
@@ -1909,7 +1910,7 @@ const MenuPublic = () => {
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between items-baseline gap-2 pt-1 border-t border-black/5 dark:border-white/10">
+                <div className="flex justify-between items-baseline gap-2 pt-1 border-t border-black/5">
                   <span className="font-semibold text-base sm:text-lg">Total do pedido</span>
                   <span 
                     className="text-xl sm:text-2xl font-bold tabular-nums"

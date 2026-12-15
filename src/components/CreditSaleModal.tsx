@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -227,23 +228,23 @@ export const CreditSaleModal = ({
             <div className="space-y-1 text-sm">
               <div className="flex justify-between">
                 <span>Subtotal:</span>
-                <span>R$ {subtotal.toFixed(2)}</span>
+                <span>{formatCurrency(subtotal)}</span>
               </div>
               {discountAmount > 0 && (
                 <div className="flex justify-between text-success">
                   <span>Desconto:</span>
-                  <span>-R$ {discountAmount.toFixed(2)}</span>
+                  <span>-{formatCurrency(discountAmount)}</span>
                 </div>
               )}
               {deliveryFee > 0 && (
                 <div className="flex justify-between">
                   <span>Taxa de Entrega:</span>
-                  <span>R$ {deliveryFee.toFixed(2)}</span>
+                  <span>{formatCurrency(deliveryFee)}</span>
                 </div>
               )}
               <div className="flex justify-between font-semibold border-t pt-1 mt-1">
                 <span>Total:</span>
-                <span>R$ {totalAmount.toFixed(2)}</span>
+                <span>{formatCurrency(totalAmount)}</span>
               </div>
             </div>
           </div>

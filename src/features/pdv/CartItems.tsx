@@ -1,5 +1,5 @@
-import { Button } from "@/components/ui/button";
-import { Plus, Minus, X } from "lucide-react";
+import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { formatCurrency } from "@/utils/currency";
 import type { Addon, CartItem } from "./types";
 
 interface CartItemsProps {
@@ -8,94 +8,66 @@ interface CartItemsProps {
   removeFromCart: (productId: string, notes?: string, addons?: Addon[]) => void;
 }
 
+const stepButton =
+  "flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 /** Itens do carrinho com quantidade, adicionais e observações. */
 export function CartItems({ cart, updateQuantity, removeFromCart }: CartItemsProps) {
+  if (cart.length === 0) {
+    return (
+      <div className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
+        <ShoppingCart className="mx-auto mb-2 h-6 w-6" />
+        Toque em um produto para começar a venda
+      </div>
+    );
+  }
+
   return (
-    <>
-      <div className="space-y-2 max-h-64 overflow-y-auto">
-        {cart.map((item, idx) => {
-          const itemAddonsKey = item.addons && item.addons.length > 0
-            ? item.addons.map(a => `${a.id}-${a.quantity}`).sort().join(',')
-            : '';
-          const itemKey = `${item.id}-${item.notes || ''}-${itemAddonsKey}-${idx}`;
-          return (
-            <div key={itemKey} className="flex items-center justify-between p-2 border rounded">
-              <div className="flex-1">
-                <p className="text-sm font-medium">{item.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {item.originalPrice ? (
-                    <>
-                      <span className="font-semibold text-success">R$ {item.price.toFixed(2)}</span>
-                      <span className="ml-2 line-through">R$ {Number(item.originalPrice).toFixed(2)}</span>
-                    </>
-                  ) : (
-                    <>R$ {item.price.toFixed(2)}</>
-                  )}
-                  {item.saucePrice ? ` + R$ ${item.saucePrice.toFixed(2)} (molhos)` : ''}
-                  {item.addons && item.addons.length > 0 && (
-                    <>
-                      {' + R$ '}
-                      {item.addons.reduce((sum, addon) => sum + (addon.price * addon.quantity), 0).toFixed(2)}
-                      {' (adicionais)'}
-                    </>
-                  )}
-                  {' cada'}
-                </p>
-                {item.addons && item.addons.length > 0 && (
-                  <p className="text-xs text-info mt-1">
-                    Adicionais: {item.addons.map(a => `${a.quantity}x ${a.name}`).join(', ')}
-                  </p>
-                )}
-                {item.promotionName && (
-                  <p className="text-[10px] text-success">Promoção: {item.promotionName}</p>
-                )}
-                {item.notes && (
-                  <p className="text-xs text-primary mt-1">
-                    {item.notes}
-                  </p>
-                )}
+    <ul className="divide-y">
+      {cart.map((item, idx) => {
+        const addonsTotal = (item.addons ?? []).reduce((sum, addon) => sum + addon.price * addon.quantity, 0);
+        const unitPrice = item.price + (item.saucePrice ?? 0) + addonsTotal;
+        const addonsKey = (item.addons ?? []).map((a) => `${a.id}-${a.quantity}`).sort().join(",");
+        return (
+          <li key={`${item.id}-${item.notes || ""}-${addonsKey}-${idx}`} className="py-3 first:pt-0">
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-sm font-medium leading-snug">{item.name}</p>
+              <p className="shrink-0 text-sm font-semibold tabular-nums">{formatCurrency(unitPrice * item.quantity)}</p>
+            </div>
+            {item.addons && item.addons.length > 0 && (
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                + {item.addons.map((a) => `${a.quantity}x ${a.name}`).join(", ")} ({formatCurrency(addonsTotal)})
+              </p>
+            )}
+            {item.saucePrice ? <p className="mt-0.5 text-sm text-muted-foreground">+ molhos ({formatCurrency(item.saucePrice)})</p> : null}
+            {item.notes && <p className="mt-0.5 whitespace-pre-line text-sm text-warning">{item.notes}</p>}
+            {item.promotionName && <p className="mt-0.5 text-sm text-success">Promoção: {item.promotionName}</p>}
+            <div className="mt-2 flex items-center justify-between">
+              <div className="flex items-center rounded-lg border">
+                <button type="button" aria-label={`Diminuir ${item.name}`} className={stepButton} onClick={() => updateQuantity(item.id, item.notes, item.quantity - 1, item.addons)}>
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="w-8 text-center text-sm font-semibold tabular-nums">{item.quantity}</span>
+                <button type="button" aria-label={`Aumentar ${item.name}`} className={stepButton} onClick={() => updateQuantity(item.id, item.notes, item.quantity + 1, item.addons)}>
+                  <Plus className="h-4 w-4" />
+                </button>
               </div>
-
-              <div className="flex items-center space-x-2">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-6 w-6"
-                  onClick={() => updateQuantity(item.id, item.notes, item.quantity - 1, item.addons)}
-                >
-                  <Minus className="h-3 w-3" />
-                </Button>
-
-                <span className="text-sm w-8 text-center">{item.quantity}</span>
-
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-6 w-6"
-                  onClick={() => updateQuantity(item.id, item.notes, item.quantity + 1, item.addons)}
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6"
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                {item.originalPrice && <span className="line-through">{formatCurrency(item.originalPrice)}</span>}
+                <span className="tabular-nums">{formatCurrency(unitPrice)} cada</span>
+                <button
+                  type="button"
+                  aria-label={`Remover ${item.name}`}
+                  className={`${stepButton} hover:bg-destructive/10 hover:text-destructive`}
                   onClick={() => removeFromCart(item.id, item.notes, item.addons)}
                 >
-                  <X className="h-3 w-3" />
-                </Button>
+                  <Trash2 className="h-4 w-4" />
+                </button>
               </div>
             </div>
-          );
-        })}
-      </div>
-
-      {cart.length === 0 && (
-        <div className="text-center py-8">
-          <p className="text-muted-foreground">Carrinho vazio</p>
-        </div>
-      )}
-    </>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

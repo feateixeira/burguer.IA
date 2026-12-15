@@ -707,7 +707,7 @@ const CashRefactored = () => {
                 </div>
               )}
 
-              <div className="flex gap-2 pt-4">
+              <div className="flex flex-wrap gap-2 pt-4">
                 {canViewTotals && (
                   <>
                     <Button

@@ -4,6 +4,7 @@ import { Truck } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatCurrency } from "@/utils/currency";
 import { checkFreeDeliveryPromotion } from "@/utils/freeDeliveryPromotion";
 
 interface DeliveryOptionsProps {
@@ -24,15 +25,15 @@ interface DeliveryOptionsProps {
 export function DeliveryOptions({ includeDelivery, setIncludeDelivery, deliveryFee, setDeliveryFee, establishmentSettings, establishmentId, setFreeDeliveryPromotionId, deliveryBoys, selectedDeliveryBoy, setSelectedDeliveryBoy, loadDeliveryBoys }: DeliveryOptionsProps) {
   return (
     <>
-      <div className="flex items-center justify-between p-3 border rounded">
+      <div className="flex h-12 items-center justify-between rounded-lg border px-3">
         <div className="flex items-center space-x-2">
           <Truck className="h-4 w-4" />
-          <Label htmlFor="delivery-toggle">Incluir entrega</Label>
+          <Label htmlFor="delivery-toggle">Entrega</Label>
         </div>
         <div className="flex items-center gap-2">
           {/* Reserva de espaço para não empurrar o switch ao mostrar o valor */}
-          <span className={cn("text-sm text-muted-foreground w-16 text-right transition-opacity", includeDelivery ? "opacity-100" : "opacity-0")}>
-            R$ {deliveryFee.toFixed(2)}
+          <span className={cn("text-sm text-muted-foreground w-20 text-right tabular-nums transition-opacity", includeDelivery ? "opacity-100" : "opacity-0")}>
+            {formatCurrency(deliveryFee)}
           </span>
           <Switch
             id="delivery-toggle"

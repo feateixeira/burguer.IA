@@ -108,6 +108,7 @@ import type { Order } from "@/features/orders/types";
 import { OrderSummary } from "@/features/orders/OrderSummary";
 import { OrderDetailsContent } from "@/features/orders/OrderDetailsContent";
 import { AppShell } from "@/components/layout/AppShell";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/PageHeader";
 
 
@@ -1155,14 +1156,21 @@ const Orders = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary"></div>
-          <p className="mt-4 text-muted-foreground">Carregando pedidos...</p>
+      <AppShell>
+        <div className="space-y-4" aria-busy="true" aria-label="Carregando pedidos">
+          <Skeleton className="h-10 w-56" />
+          <Skeleton className="h-11 w-full max-w-xl" />
+          <div className="grid gap-4 xl:grid-cols-2">
+            {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-48 rounded-2xl" />)}
+          </div>
         </div>
-      </div>
+      </AppShell>
     );
   }
+
+  const creditToReceiveCount = orders.filter(
+    (o) => o.is_credit_sale === true && !o.credit_received_at && o.payment_status !== "cancelled",
+  ).length;
 
   return (
     <AppShell>
@@ -1171,78 +1179,43 @@ const Orders = () => {
             description="Acompanhe, aceite e despache os pedidos do balcão, do site e do totem"
             icon={ClipboardList}
             actions={<>
-              <div
-                className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${
-                  autoAcceptOrders
-                    ? "border-primary/60 bg-primary/5"
-                    : "border-border bg-muted/40"
-                }`}
-              >
+              <div className="flex h-10 items-center gap-2.5 rounded-lg border bg-card px-3" title="Pedidos duplicados são recusados">
                 <Switch
                   id="auto-accept-orders"
                   checked={autoAcceptOrders}
                   onCheckedChange={handleToggleAutoAccept}
                 />
-                <Label
-                  htmlFor="auto-accept-orders"
-                  className="text-sm font-medium cursor-pointer leading-tight"
-                >
-                  Aceitar pedidos automaticamente
-                  {autoAcceptOrders && (
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      Duplicados serão recusados
-                    </span>
-                  )}
-                </Label>
+                <Label htmlFor="auto-accept-orders">Aceitar automaticamente</Label>
               </div>
-              <div className="relative">
+              <div className="relative w-full sm:w-64">
                 <Search className="h-4 w-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="Buscar pedidos..."
+                  aria-label="Buscar pedidos"
+                  placeholder="Buscar pedido ou cliente"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-9 w-64"
+                  className="pl-9"
                 />
               </div>
             </>}
           />
 
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-            <TabsList className={`grid w-full ${isNaBrasa ? 'grid-cols-6' : 'grid-cols-5'}`}>
-              <TabsTrigger value="pending" className="flex items-center gap-2">
-                <Clock className="h-4 w-4" />
-                Pendentes (Cardápio Online)
-              </TabsTrigger>
-              <TabsTrigger value="completed" className="flex items-center gap-2">
-                <CheckCircle className="h-4 w-4" />
-                PDV / Concluídos
-              </TabsTrigger>
-              <TabsTrigger value="totem" className="flex items-center gap-2">
-                <Monitor className="h-4 w-4" />
-                Totem
-              </TabsTrigger>
-              <TabsTrigger value="to_receive" className="flex items-center gap-2">
-                <DollarSign className="h-4 w-4" />
-                A RECEBER
-                {orders.filter(o => o.is_credit_sale === true && !o.credit_received_at && o.payment_status !== 'cancelled').length > 0 && (
-                  <Badge variant="destructive" className="ml-1">
-                    {orders.filter(o => o.is_credit_sale === true && !o.credit_received_at && o.payment_status !== 'cancelled').length}
-                  </Badge>
-                )}
-              </TabsTrigger>
-              {isNaBrasa && (
-                <TabsTrigger value="rejected" className="flex items-center gap-2">
-                  <XCircle className="h-4 w-4" />
-                  Recusados
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+            <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:px-0">
+              <TabsList>
+                <TabsTrigger value="pending">Novos do site</TabsTrigger>
+                <TabsTrigger value="completed">PDV e concluídos</TabsTrigger>
+                <TabsTrigger value="totem">Totem</TabsTrigger>
+                <TabsTrigger value="to_receive" className="gap-2">
+                  A receber
+                  {creditToReceiveCount > 0 && <Badge variant="destructive">{creditToReceiveCount}</Badge>}
                 </TabsTrigger>
-              )}
-              <TabsTrigger value="all" className="flex items-center gap-2">
-                <Package className="h-4 w-4" />
-                Todos os Pedidos
-              </TabsTrigger>
-            </TabsList>
+                {isNaBrasa && <TabsTrigger value="rejected">Recusados</TabsTrigger>}
+                <TabsTrigger value="all">Todos</TabsTrigger>
+              </TabsList>
+            </div>
 
-            <TabsContent value={activeTab} className="space-y-6">
+            <TabsContent value={activeTab} className="space-y-4">
               {activeTab === "all" && (
                 <Card className="p-4">
                   <div className="flex flex-col gap-4">
@@ -1259,7 +1232,7 @@ const Orders = () => {
                           }}
                         />
                         <Label htmlFor="showAllDates" className="text-sm font-normal cursor-pointer">
-                          Mostrar todos os pedidos
+                          Todas as datas
                         </Label>
                       </div>
                       <div className="flex items-center space-x-2">
@@ -1361,54 +1334,28 @@ const Orders = () => {
 
               {/* Contador de pedidos filtrados */}
               {filteredOrders.length > 0 && (
-                <Card className="p-4">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
-                      <Package className="h-5 w-5 text-muted-foreground" />
-                      <span className="text-sm font-semibold">
-                        {filteredOrders.length} {filteredOrders.length === 1 ? 'item' : 'itens'}
-                      </span>
-                    </div>
-                    {activeTab === "all" && (
-                      <div className="flex flex-col items-end text-right text-sm">
-                        <span className="font-medium text-muted-foreground">
-                          Total dos pedidos filtrados
-                        </span>
-                        <span className="font-semibold">
-                          {formatCurrencyBR(filteredOrdersTotal)}
-                        </span>
-                      </div>
-                    )}
-                    {activeTab === "rejected" && (
-                      <div className="flex flex-col items-end text-right text-sm">
-                        <span className="font-medium text-muted-foreground">
-                          Total em pedidos recusados
-                        </span>
-                        <span className="font-semibold text-destructive">
-                          {formatCurrencyBR(rejectedOrdersTotal)}
-                        </span>
-                      </div>
-                    )}
-                    {(showPDV || showSite || showDeliveries || selectedDate || selectedPaymentMethod || searchTerm) && (
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
-                        <span className="font-medium">Filtros:</span>
-                        {showPDV && <Badge variant="outline" className="text-xs">PDV</Badge>}
-                        {showSite && <Badge variant="outline" className="text-xs">Site</Badge>}
-                        {showDeliveries && <Badge variant="outline" className="text-xs">Entregas</Badge>}
-                        {selectedDate && <Badge variant="outline" className="text-xs">Data</Badge>}
-                        {selectedPaymentMethod && <Badge variant="outline" className="text-xs">Pagamento</Badge>}
-                        {searchTerm && <Badge variant="outline" className="text-xs">Busca</Badge>}
-                      </div>
-                    )}
-                  </div>
-                </Card>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                  <span className="text-muted-foreground">
+                    {filteredOrders.length} {filteredOrders.length === 1 ? 'pedido' : 'pedidos'}
+                  </span>
+                  {activeTab === "all" && (
+                    <span>
+                      Total <strong className="font-semibold tabular-nums">{formatCurrencyBR(filteredOrdersTotal)}</strong>
+                    </span>
+                  )}
+                  {activeTab === "rejected" && (
+                    <span className="text-destructive">
+                      Total recusado <strong className="font-semibold tabular-nums">{formatCurrencyBR(rejectedOrdersTotal)}</strong>
+                    </span>
+                  )}
+                </div>
               )}
-              
+
               {activeTab === "to_receive" && (
                 <Card className="p-4">
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-lg font-semibold">Pedidos Fiado a Receber</h3>
+                      <h3 className="text-lg font-semibold">Fiado a receber</h3>
                       <Badge variant="outline" className="text-sm">
                         {filteredOrders.length} {filteredOrders.length === 1 ? 'pedido' : 'pedidos'}
                       </Badge>
@@ -1492,8 +1439,8 @@ const Orders = () => {
               )}
 
               {filteredOrders.length === 0 && activeTab !== "to_receive" ? (
-                <Card className="p-12 text-center">
-                  <Package className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
+                <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
+                  <Package className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
                   <h3 className="text-lg font-semibold mb-2">Nenhum pedido encontrado</h3>
                   <p className="text-muted-foreground">
                     {activeTab === "pending" 
@@ -1511,9 +1458,9 @@ const Orders = () => {
                       : "Não há pedidos do PDV ou concluídos"
                     }
                   </p>
-                </Card>
+                </div>
               ) : activeTab !== "to_receive" ? (
-                <>
+                <div className="grid items-start gap-4 xl:grid-cols-2">
                 {filteredOrders.map((order) => {
                   // Helper function to check if order is from hamburguerianabrasa.com.br
                   const fromNaBrasaSite = isFromNaBrasaSite(order);
@@ -1545,38 +1492,43 @@ const Orders = () => {
                     : (isFromOnlineMenu && (order.status === "pending" || order.status === "preparing"));
 
                   return (
-                    <Card key={order.id} className="p-6">
-                      <div className="flex justify-between items-start">
+                    <Card key={order.id} className="flex flex-col p-5">
                         <OrderSummary order={order} fromNaBrasaSite={!!fromNaBrasaSite} isFromOnlineMenu={!!isFromOnlineMenu} isFromTotem={isFromTotem} />
 
-                        <div className="flex flex-col items-end gap-2 ml-4 min-w-0 shrink-0">
-                          <div className="flex flex-wrap items-center justify-end gap-2 max-w-full">
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4 [&_button_svg]:mr-1.5 [&_button[aria-haspopup=menu]_svg]:mr-0">
+                              {isPendingOnline && order.status === "pending" && !order.accepted_and_printed_at && (
+                                <Button variant="highlight" size="sm" onClick={() => requestAcceptAndPrint(order)}>
+                                  <Printer className="mr-2 h-4 w-4" />
+                                  Aceitar e imprimir
+                                </Button>
+                              )}
+
                             <TooltipProvider>
                               {/* Botões principais - ações mais importantes visíveis */}
 
                               {/* Para pedidos do site Na Brasa: Botão principal "Alterar Pagamento" */}
                               {fromNaBrasaSite && (
                                 <Button 
-                                  variant="default" 
+                                  variant="outline"
                                   size="sm"
                                   onClick={() => openPaymentMethodModal(order)}
-                                  className="h-9 px-4 bg-success hover:bg-success/90 text-white shadow-md hover:shadow-lg transition-all"
+                                 
                                 >
                                   <CreditCard className="h-4 w-4 mr-2" />
-                                  Alterar Pagamento
+                                  Alterar pagamento
                                 </Button>
                               )}
 
                               {/* Confirmar Pagamento: mesmo critério do badge "Pendente" (não só === 'pending') */}
                               {isOrderPaymentUnconfirmed(order) && (
                                 <Button 
-                                  variant="default"
+                                  variant={isPendingOnline && !order.accepted_and_printed_at ? "outline" : "default"}
                                   size="sm"
                                   onClick={() => handleMarkPaymentAsPaid(order.id)}
-                                  className="h-9 px-4 bg-success hover:bg-success/90 text-white shadow-md hover:shadow-lg transition-all"
+                                 
                                 >
                                   <CheckCircleIcon className="h-4 w-4 mr-2" />
-                                  Confirmar Pagamento
+                                  Marcar pago
                                 </Button>
                               )}
 
@@ -1594,7 +1546,7 @@ const Orders = () => {
                                       await handleMarkDeliveryAsCompleted(order.id);
                                     }
                                   }}
-                                  className="h-9 px-4 bg-info hover:bg-info/90 text-white shadow-md hover:shadow-lg transition-all"
+                                  
                                 >
                                   <Truck className="h-4 w-4 mr-2" />
                                   Pronto
@@ -1606,13 +1558,13 @@ const Orders = () => {
                                 <AlertDialog>
                                   <AlertDialogTrigger asChild>
                                     <Button 
-                                      variant="destructive" 
+                                      variant="outline"
                                       size="sm"
                                       onClick={() => {
                                         setOrderToReject(order.id);
                                         setRejectionReason("");
                                       }}
-                                      className="h-9 px-4 shadow-md hover:shadow-lg transition-all"
+                                      className="border-destructive/40 text-destructive hover:border-destructive hover:bg-destructive/10"
                                     >
                                       <XCircle className="h-4 w-4 mr-2" />
                                       Recusar
@@ -1672,7 +1624,8 @@ const Orders = () => {
                                   <Button 
                                     variant="outline" 
                                     size="icon"
-                                    className="h-9 w-9 border-2 hover:bg-accent"
+                                    aria-label="Mais ações"
+                                    className="ml-auto h-9 w-9"
                                   >
                                     <MoreVertical className="h-4 w-4" />
                                   </Button>
@@ -1715,7 +1668,7 @@ const Orders = () => {
                                   {isOrderPaymentUnconfirmed(order) && (
                                     <DropdownMenuItem onClick={() => handleMarkPaymentAsPaid(order.id)}>
                                       <CheckCircleIcon className="h-4 w-4 mr-2" />
-                                      Confirmar Pagamento
+                                      Marcar pago
                                     </DropdownMenuItem>
                                   )}
 
@@ -1765,7 +1718,7 @@ const Orders = () => {
                                     <AlertDialogTrigger asChild>
                                       <DropdownMenuItem 
                                         onSelect={(e) => e.preventDefault()}
-                                        className="text-destructive focus:text-destructive focus:bg-destructive/10 dark:focus:bg-destructive/20"
+                                        className="text-destructive focus:text-destructive focus:bg-destructive/10"
                                       >
                                         <Trash2 className="h-4 w-4 mr-2" />
                                         Excluir Pedido
@@ -1793,32 +1746,11 @@ const Orders = () => {
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </TooltipProvider>
-                          </div>
-
-                          {/* Botão destacado para aceitar e imprimir - posicionado abaixo dos outros botões */}
-                          {isPendingOnline && order.status === "pending" && !order.accepted_and_printed_at && (
-                            <Button 
-                              variant="default" 
-                              size="sm"
-                              onClick={() => requestAcceptAndPrint(order)}
-                              className="h-8 px-3 bg-success hover:bg-success/90 text-white text-xs font-medium shadow-sm hover:shadow transition-all border border-success"
-                            >
-                              <Printer className="h-3.5 w-3.5 mr-1.5" />
-                              Aceitar e Imprimir
-                            </Button>
-                          )}
-                        </div>
                       </div>
-
-                      {order.notes && (
-                        <div className="mt-4 p-3 bg-muted rounded-md">
-                          <p className="text-sm"><strong>Observações:</strong> {order.notes}</p>
-                        </div>
-                      )}
                     </Card>
                     );
                   })}
-                </>
+                </div>
               ) : null}
 
               <ChangePaymentMethodModal
@@ -1884,7 +1816,7 @@ const Orders = () => {
                           id="edit_status"
                           name="status"
                           defaultValue={selectedOrder.status || ""}
-                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="native-select"
                         >
                           <option value="pending">Pendente</option>
                           <option value="preparing">Preparando</option>
@@ -1899,7 +1831,7 @@ const Orders = () => {
                           id="edit_payment_status"
                           name="payment_status"
                           defaultValue={selectedOrder.payment_status || ""}
-                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="native-select"
                         >
                           <option value="pending">Pendente</option>
                           <option value="paid">Pago</option>

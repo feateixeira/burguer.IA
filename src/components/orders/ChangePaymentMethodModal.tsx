@@ -66,9 +66,9 @@ export function ChangePaymentMethodModal({
               onClick={() => setSelected(value)}
               className={cn(
                 "flex flex-col items-center gap-2 py-5 px-4 text-[15px] font-semibold rounded-[10px] border-2 cursor-pointer transition-all duration-150",
-                "border-border bg-white hover:border-[#f97316] hover:bg-[#fff7ed]",
+                "border-border bg-card hover:border-primary/40 hover:bg-accent",
                 selected === value &&
-                  "border-[#f97316] bg-[#fff7ed] text-[#ea580c]"
+                  "border-primary bg-primary/10 text-primary"
               )}
             >
               <span className="text-2xl leading-none">{icon}</span>
@@ -85,7 +85,7 @@ export function ChangePaymentMethodModal({
             type="button"
             onClick={handleSave}
             disabled={!selected || saving}
-            className="bg-[#f97316] hover:bg-[#ea580c] text-white font-semibold disabled:opacity-40"
+            className="disabled:opacity-40"
           >
             {saving ? "Salvando..." : "Salvar"}
           </Button>

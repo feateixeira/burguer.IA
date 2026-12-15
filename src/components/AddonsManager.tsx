@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -765,7 +766,7 @@ const AddonTableRow = ({
         </div>
       </td>
       <td className="p-3 text-right">
-        <div className="font-semibold text-sm">R$ {addon.price.toFixed(2)}</div>
+        <div className="font-semibold text-sm">{formatCurrency(addon.price)}</div>
       </td>
       <td className="p-3">
         {loadingAssociations ? (
@@ -814,7 +815,7 @@ const AddonTableRow = ({
           <Button variant="outline" size="sm" onClick={onEdit} className="h-8 w-8 p-0">
             <Edit className="h-3 w-3" />
           </Button>
-          <Button variant="destructive" size="sm" onClick={onDelete} className="h-8 w-8 p-0">
+          <Button variant="ghost" size="sm" onClick={onDelete} className="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
             <Trash2 className="h-3 w-3" />
           </Button>
         </div>

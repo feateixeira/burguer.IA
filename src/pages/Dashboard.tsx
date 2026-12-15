@@ -1,32 +1,34 @@
 import { useState, useEffect } from "react";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
   Calendar,
-  LogOut,
   X,
   AlertTriangle,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useTrialCheck } from "@/hooks/useTrialCheck";
+import { openSalesWhatsApp } from "@/lib/contact";
+import { SectionHeader } from "@/components/layout/PageHeader";
+import { Skeleton } from "@/components/ui/skeleton";
 import BusinessInsights from "@/components/BusinessInsights";
 import { INITIAL_DASHBOARD_DATA, loadDashboardDataFromDb, type DashboardData } from "@/features/dashboard/loadDashboardData";
 import { KpiCards } from "@/features/dashboard/KpiCards";
 import { SalesCharts } from "@/features/dashboard/SalesCharts";
-import { PerformanceMetrics } from "@/features/dashboard/PerformanceMetrics";
+import { MonthGoals } from "@/features/dashboard/MonthGoals";
 import { TopTables } from "@/features/dashboard/TopTables";
-import { RecentOrders } from "@/features/dashboard/RecentOrders";
-import { QuickActions } from "@/features/dashboard/QuickActions";
 import { PeriodFilterDialog } from "@/features/dashboard/PeriodFilterDialog";
 
+const periodLabel = ({ start, end }: { start: string; end: string }) => {
+  const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("pt-BR");
+  return start === end ? day(start) : `De ${day(start)} a ${day(end)}`;
+};
+
 const Dashboard = () => {
-  const [user, setUser] = useState<any>(null);
   const [establishment, setEstablishment] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [isGoldPlan, setIsGoldPlan] = useState(false);
@@ -138,8 +140,6 @@ const Dashboard = () => {
       // Validação de sessão removida - agora é feita pelo SessionGuard
       // Isso evita validações duplicadas e desconexões indevidas
 
-      setUser(session.user);
-
       // Get user profile and establishment id
       const { data: profile } = await supabase
         .from('profiles')
@@ -175,11 +175,6 @@ const Dashboard = () => {
     }
   };
 
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    navigate("/");
-  };
-
   const submitCreateMaster = async () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -208,17 +203,16 @@ const Dashboard = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary"></div>
-          <p className="mt-4 text-muted-foreground">Carregando...</p>
-        </div>
+      <div className="space-y-4" aria-busy="true" aria-label="Carregando">
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-40 w-full rounded-2xl" />
+        <Skeleton className="h-80 w-full rounded-2xl" />
       </div>
     );
   }
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
         <Dialog open={showMasterSetup}>
           <DialogContent>
             <DialogHeader>
@@ -245,113 +239,66 @@ const Dashboard = () => {
 
         {/* Trial Alert - Visível no topo */}
         {trialStatus.subscriptionType === 'trial' && (
-          <Card className="border-2 border-warning/50 bg-warning/10 mb-4">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <AlertTriangle className="h-5 w-5 text-warning" />
-                  <div>
-                    <p className="font-semibold text-warning">
-                      {trialStatus.trialDaysLeft === null
-                        ? 'Período de Teste Ativo'
-                        : trialStatus.trialDaysLeft === 0
-                        ? '⚠️ Último dia de teste!'
-                        : trialStatus.trialDaysLeft === 1
-                        ? `⚠️ Resta apenas ${trialStatus.trialDaysLeft} dia de teste!`
-                        : `⚠️ Restam ${trialStatus.trialDaysLeft} dias de teste`}
-                    </p>
-                    <p className="text-sm text-warning mt-1">
-                      {trialStatus.trialDaysLeft === null
-                        ? 'Entre em contato para contratar um plano e continuar usando o sistema.'
-                        : trialStatus.trialDaysLeft === 0
-                        ? 'Seu teste expira hoje! Entre em contato para contratar um plano.'
-                        : 'Entre em contato para contratar um plano e continuar usando o sistema após o teste.'}
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    const whatsappNumber = '5511999999999'; // Substituir pelo número real
-                    const message = encodeURIComponent('Olá! Gostaria de contratar um plano.');
-                    window.open(`https://wa.me/${whatsappNumber}?text=${message}`, '_blank');
-                  }}
-                >
-                  Contatar
-                </Button>
+          <div className="flex flex-col gap-3 rounded-2xl bg-highlight/25 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex gap-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+              <div>
+                <p className="font-semibold">
+                  {trialStatus.trialDaysLeft === null
+                    ? 'Você está no período de teste'
+                    : trialStatus.trialDaysLeft === 0
+                    ? 'Hoje é o último dia do seu teste'
+                    : trialStatus.trialDaysLeft === 1
+                    ? 'Falta 1 dia para o teste acabar'
+                    : `Faltam ${trialStatus.trialDaysLeft} dias para o teste acabar`}
+                </p>
+                <p className="text-sm">Contrate um plano para continuar usando o sistema.</p>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+            <Button onClick={() => openSalesWhatsApp('Olá! Gostaria de contratar um plano do burguer.IA.')}>
+              Contratar plano
+            </Button>
+          </div>
         )}
 
-        {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">Visão geral</h2>
-            <p className="text-sm text-muted-foreground">
-              {establishment?.name || "Bem-vindo ao burguer.IA"} - Visão completa do negócio
-            </p>
-            {/* Indicador de período filtrado */}
-            {timeRange === 'custom' && customRange && (
-              <div className="mt-2 flex items-center gap-2">
-                <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
-                  <Calendar className="h-3 w-3 mr-1" />
-                  {(() => {
-                    const startDate = new Date(`${customRange.start}T00:00:00`);
-                    const endDate = new Date(`${customRange.end}T23:59:59`);
-                    const isSameDay = customRange.start === customRange.end;
-                    
-                    if (isSameDay) {
-                      return `Filtrado: ${startDate.toLocaleDateString('pt-BR')}`;
-                    } else {
-                      return `Filtrado: ${startDate.toLocaleDateString('pt-BR')} até ${endDate.toLocaleDateString('pt-BR')}`;
-                    }
-                  })()}
-                </Badge>
+        <SectionHeader
+          title="Visão geral"
+          description={customRange ? periodLabel(customRange) : "Como a loja está indo"}
+          actions={
+            <>
+              <Tabs
+                value={timeRange}
+                onValueChange={(value) => {
+                  setCustomRange(null);
+                  setTimeRange(value);
+                }}
+              >
+                <TabsList>
+                  <TabsTrigger value="hoje">Hoje</TabsTrigger>
+                  <TabsTrigger value="semana">7 dias</TabsTrigger>
+                  <TabsTrigger value="mes">Mês</TabsTrigger>
+                </TabsList>
+              </Tabs>
+              <Button variant={customRange ? "default" : "outline"} onClick={() => setFilterOpen(true)}>
+                <Calendar className="mr-2 h-4 w-4" />
+                Período
+              </Button>
+              {customRange && (
                 <Button
                   variant="ghost"
-                  size="sm"
-                  className="h-6 px-2 text-xs"
+                  size="icon"
+                  aria-label="Limpar período"
                   onClick={() => {
                     setCustomRange(null);
                     setTimeRange('mes');
                   }}
                 >
-                  <X className="h-3 w-3 mr-1" />
-                  Limpar filtro
+                  <X className="h-4 w-4" />
                 </Button>
-              </div>
-            )}
-          </div>
-          <div className="flex items-center space-x-2">
-            <Tabs value={timeRange} onValueChange={(value) => {
-              // Quando muda para outra aba, reseta customRange
-              if (value !== 'custom') {
-                setCustomRange(null);
-              }
-              setTimeRange(value);
-            }} className="w-auto">
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="hoje">Hoje</TabsTrigger>
-                <TabsTrigger value="semana">Semana</TabsTrigger>
-                <TabsTrigger value="mes">Mês</TabsTrigger>
-              </TabsList>
-            </Tabs>
-            <Button
-              variant="outline" 
-              size="sm"
-              onClick={() => setFilterOpen(true)}
-            >
-              <Calendar className="h-4 w-4 mr-2" />
-              Filtrar
-            </Button>
-            <Button variant="outline" size="sm" onClick={handleSignOut}>
-              <LogOut className="h-4 w-4 mr-2" />
-              Sair
-            </Button>
-          </div>
-        </div>
+              )}
+            </>
+          }
+        />
 
         <PeriodFilterDialog
           open={filterOpen}
@@ -368,7 +315,7 @@ const Dashboard = () => {
           dashboardData={dashboardData}
           establishment={establishment}
           timeRange={timeRange}
-          customRange={customRange}
+          activeProductsCount={activeProductsCount}
         />
 
         {/* Business Insights for Gold Plan */}
@@ -376,35 +323,15 @@ const Dashboard = () => {
           <BusinessInsights tenantId={establishment?.id || null} />
         )}
 
-        {/* Charts Section */}
-        <SalesCharts
-          dashboardData={dashboardData}
-        />
+        <SalesCharts dashboardData={dashboardData} monthlyGoal={Number(establishment?.monthly_goal) || 0} />
 
-        {/* Performance Metrics */}
-        <PerformanceMetrics
-          dashboardData={dashboardData}
+        <MonthGoals
           establishment={establishment}
           monthlyTotals={monthlyTotals}
-          activeProductsCount={activeProductsCount}
+          newCustomers={dashboardData.totalCustomers}
         />
 
-        {/* Data Tables */}
-        <TopTables
-          dashboardData={dashboardData}
-          navigate={navigate}
-        />
-
-        {/* Recent Orders and Quick Actions */}
-        <RecentOrders
-          dashboardData={dashboardData}
-          navigate={navigate}
-        />
-
-        {/* Quick Actions */}
-        <QuickActions
-          navigate={navigate}
-        />
+        <TopTables dashboardData={dashboardData} />
     </div>
   );
 };

@@ -1,6 +1,8 @@
+import { formatCurrency } from "@/utils/currency";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { PaymentMethodButtons } from "./PaymentMethodButtons";
 import type { CustomerWithGroups } from "./types";
 
 interface PaymentOptionsProps {
@@ -25,17 +27,8 @@ export function PaymentOptions({ selectedCustomer, paymentMethod, setPaymentMeth
     <>
       {!useSplitPayment && (
         <div className="space-y-2">
-          <Label className="text-sm font-medium">Forma de Pagamento</Label>
-          <select
-            value={paymentMethod}
-            onChange={(e) => setPaymentMethod(e.target.value)}
-            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <option value="">Selecione...</option>
-            <option value="dinheiro">Dinheiro</option>
-            <option value="cartao">Cartão</option>
-            <option value="pix">PIX</option>
-          </select>
+          <Label className="text-sm font-medium">Pagamento</Label>
+          <PaymentMethodButtons label="Forma de pagamento" value={paymentMethod} onChange={setPaymentMethod} />
         </div>
       )}
 
@@ -64,19 +57,19 @@ export function PaymentOptions({ selectedCustomer, paymentMethod, setPaymentMeth
           }}
         />
         <Label htmlFor="useSplitPayment" className="text-sm font-normal cursor-pointer">
-          Pagamento em duas formas (ex.: dinheiro + PIX)
+          Dividir em duas formas
         </Label>
       </div>
 
       {useSplitPayment && (
-        <div className="space-y-3 p-3 border rounded-md bg-muted/40">
+        <div className="space-y-3 rounded-xl bg-secondary/60 p-3">
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label className="text-xs">1ª forma</Label>
               <select
                 value={paymentMethod || "dinheiro"}
                 onChange={(e) => setPaymentMethod(e.target.value)}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-2 py-1 text-sm"
+                className="native-select"
               >
                 <option value="dinheiro">Dinheiro</option>
                 <option value="cartao">Cartão</option>
@@ -96,7 +89,6 @@ export function PaymentOptions({ selectedCustomer, paymentMethod, setPaymentMeth
                   const v1 = parseFloat(e.target.value.replace(",", ".")) || 0;
                   if (v1 > 0 && v1 < total) setPaymentAmount2((total - v1).toFixed(2));
                 }}
-                className="h-9"
               />
             </div>
           </div>
@@ -106,7 +98,7 @@ export function PaymentOptions({ selectedCustomer, paymentMethod, setPaymentMeth
               <select
                 value={paymentMethod2}
                 onChange={(e) => setPaymentMethod2(e.target.value)}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-2 py-1 text-sm"
+                className="native-select"
               >
                 <option value="">Selecione...</option>
                 <option value="dinheiro">Dinheiro</option>
@@ -127,7 +119,6 @@ export function PaymentOptions({ selectedCustomer, paymentMethod, setPaymentMeth
                   const v2 = parseFloat(e.target.value.replace(",", ".")) || 0;
                   if (v2 > 0 && v2 < total) setPaymentAmount1((total - v2).toFixed(2));
                 }}
-                className="h-9"
               />
             </div>
           </div>
@@ -137,7 +128,7 @@ export function PaymentOptions({ selectedCustomer, paymentMethod, setPaymentMeth
             const v2 = parseFloat(String(paymentAmount2).replace(",", ".")) || 0;
             const diff = Math.abs(v1 + v2 - total);
             return diff > 0.01 ? (
-              <p className="text-xs text-destructive">Soma deve ser R$ {total.toFixed(2)}</p>
+              <p className="text-sm text-destructive">Soma deve ser {formatCurrency(total)}</p>
             ) : null;
           })()}
         </div>

@@ -12,8 +12,8 @@ export interface SubNavItem {
 export function SubNav({ items, className }: { items: SubNavItem[]; className?: string }) {
   const { pathname } = useLocation();
   return (
-    <div className={cn("mb-6 border-b", className)}>
-    <nav className="-mb-px flex gap-1 overflow-x-auto">
+    <div className={cn("mb-6", className)}>
+    <nav className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none]">
       {items.map(({ name, path, icon: Icon }) => {
         const active = pathname === path || pathname.startsWith(path + "/");
         return (
@@ -21,10 +21,10 @@ export function SubNav({ items, className }: { items: SubNavItem[]; className?: 
             key={path}
             to={path}
             className={cn(
-              "flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm transition-colors",
+              "flex shrink-0 items-center h-10 gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors",
               active
-                ? "border-primary font-medium text-primary"
-                : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
             )}
           >
             {Icon && <Icon className="h-4 w-4" />}
@@ -56,8 +56,8 @@ export function TabNav({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-6 border-b", className)}>
-    <nav role="tablist" className="-mb-px flex gap-1 overflow-x-auto">
+    <div className={cn("mb-6", className)}>
+    <nav role="tablist" className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none]">
       {items.map(({ value: v, name, icon: Icon }) => {
         const active = v === value;
         return (
@@ -68,10 +68,10 @@ export function TabNav({
             aria-selected={active}
             onClick={() => onChange(v)}
             className={cn(
-              "flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm transition-colors",
+              "flex shrink-0 items-center h-10 gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors",
               active
-                ? "border-primary font-medium text-primary"
-                : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
             )}
           >
             {Icon && <Icon className="h-4 w-4" />}

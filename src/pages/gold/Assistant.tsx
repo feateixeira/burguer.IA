@@ -54,7 +54,7 @@ const Assistant = () => {
       // Verificar acesso usando o hook
       if (!planAccess.hasAIAccess) {
         toast.error("Esta funcionalidade requer Plano Gold ou Premium");
-        navigate("/dashboard");
+        navigate("/finance/dashboard");
         return;
       }
 
@@ -72,7 +72,7 @@ const Assistant = () => {
 
       if (error || !profile) {
         toast.error("Erro ao carregar perfil");
-        navigate("/dashboard");
+        navigate("/finance/dashboard");
         return;
       }
 
@@ -96,7 +96,7 @@ const Assistant = () => {
       }
     } catch (error) {
       toast.error("Erro ao verificar acesso");
-      navigate("/dashboard");
+      navigate("/finance/dashboard");
     }
   };
 

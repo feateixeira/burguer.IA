@@ -10,6 +10,13 @@ import { isSystemAdmin as emailIsSystemAdmin } from "@/lib/tenant";
 
 export type TeamRole = 'master' | 'admin' | 'atendente' | 'cozinha';
 
+export const ROLE_LABEL: Record<TeamRole, string> = {
+  master: "Master",
+  admin: "Administrador",
+  atendente: "Atendente",
+  cozinha: "Cozinha",
+};
+
 export interface TeamUser {
   id: string;
   name: string;
@@ -37,7 +44,7 @@ const TEAM_USER_KEY = "burgueria_team_user";
 
 export const TeamUserProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
-  const publicRoutes = ['/', '/auth', '/landing', '/password-display', '/password-panel', '/totem'];
+  const publicRoutes = ['/', '/auth', '/password-display', '/password-panel', '/totem'];
   // Rotas públicas também incluem cardápio online (menu-public e cardapio)
   const isPublicRoute = publicRoutes.includes(location.pathname) ||
     location.pathname.startsWith('/menu-public/') ||
@@ -470,7 +477,7 @@ export const TeamUserProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         >
           {/* Overlay de fundo - mesmo estilo do Radix Dialog */}
           <div
-            className="fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+            className="fixed inset-0 z-50 bg-sidebar/60 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
             style={{
               pointerEvents: 'none',
               position: 'fixed',
@@ -484,7 +491,7 @@ export const TeamUserProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
           {/* Modal Content - mesmo estilo do DialogContent */}
           <div
-            className="fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-lg"
+            className="fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-card p-6 shadow-overlay duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-2xl"
             style={{
               pointerEvents: 'auto',
               position: 'fixed',
@@ -624,33 +631,17 @@ export const TeamUserProvider: React.FC<{ children: React.ReactNode }> = ({ chil
               e.preventDefault();
               e.stopPropagation();
             }}
-            className="z-[101]"
+            hideClose
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            className="z-[101] max-w-md"
             style={{ zIndex: 101 }}
           >
-            {/* Remove botão X de fechar completamente */}
-            <style dangerouslySetInnerHTML={{
-              __html: `
-            [data-radix-dialog-content] button[data-radix-dialog-close],
-            [data-radix-dialog-content] button[aria-label="Close"],
-            [data-radix-dialog-content] > button:last-child:has(svg),
-            [data-radix-dialog-content] button:has(svg[aria-label="Close"]),
-            [data-radix-dialog-content] button:has(svg[class*="lucide"]):not([class*="mr-2"]):not([class*="ml-2"]) {
-              display: none !important;
-              visibility: hidden !important;
-              pointer-events: none !important;
-              opacity: 0 !important;
-              width: 0 !important;
-              height: 0 !important;
-              position: absolute !important;
-              left: -9999px !important;
-            }
-          `}} />
 
             {/* Sempre inclui DialogDescription para evitar warnings */}
             <DialogHeader>
               <DialogTitle>Quem vai usar o sistema?</DialogTitle>
               <DialogDescription>
-                Selecione o usuário da equipe que tomará conta do sistema agora.
+                Toque no seu nome para entrar.
               </DialogDescription>
             </DialogHeader>
 
@@ -664,10 +655,9 @@ export const TeamUserProvider: React.FC<{ children: React.ReactNode }> = ({ chil
               {teamList.map(member => (
                 <label
                   key={member.id}
-                  className={`flex items-center gap-2 border p-3 rounded-lg cursor-pointer transition-colors ${selectedId === member.id
-                      ? 'border-primary bg-primary/10 ring-2 ring-primary'
-                      : 'border-input hover:bg-muted'
-                    }`}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors focus-within:ring-2 focus-within:ring-ring ${
+                    selectedId === member.id ? 'border-primary bg-accent' : 'hover:border-primary/40 hover:bg-accent/50'
+                  }`}
                 >
                   <input
                     type="radio"
@@ -677,14 +667,20 @@ export const TeamUserProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                       setInputPin("");
                       setPinError("");
                     }}
-                    className="form-radio accent-primary"
+                    className="sr-only"
                   />
-                  <div className="flex-1">
-                    <span className="font-medium">{member.name}</span>
-                    <span className="ml-2 text-xs px-2 py-0.5 rounded bg-muted uppercase">
-                      {member.role}
-                    </span>
-                  </div>
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-display font-semibold ${
+                      selectedId === member.id ? 'bg-primary text-primary-foreground' : 'bg-secondary'
+                    }`}
+                  >
+                    {member.name.trim().charAt(0).toUpperCase()}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium leading-tight">{member.name}</span>
+                    <span className="text-sm text-muted-foreground">{ROLE_LABEL[member.role]}</span>
+                  </span>
                 </label>
               ))}
             </div>
@@ -695,11 +691,12 @@ export const TeamUserProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                   type="password"
                   inputMode="numeric"
                   pattern="\\d*"
-                  placeholder="PIN (4 dígitos)"
+                  aria-label="PIN de 4 dígitos"
+                  placeholder="PIN"
                   maxLength={4}
                   value={inputPin}
                   onChange={e => setInputPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                  className="text-center text-lg tracking-widest"
+                  className="h-12 text-center text-lg tracking-widest"
                   autoFocus
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && inputPin.length === 4 && selectedId) {
@@ -709,13 +706,14 @@ export const TeamUserProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                   }}
                 />
                 {pinError && (
-                  <div className="text-xs text-destructive font-medium text-center">{pinError}</div>
+                  <div className="text-sm text-destructive font-medium text-center">{pinError}</div>
                 )}
               </div>
             )}
 
-            <DialogFooter className="flex-col gap-2 mt-4">
+            <DialogFooter className="mt-2 flex-col gap-2 sm:flex-col sm:space-x-0">
               <Button
+                size="lg"
                 className="w-full"
                 disabled={
                   !selectedId ||
@@ -742,7 +740,7 @@ export const TeamUserProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                 }}
               >
                 <LogOut className="h-4 w-4 mr-2" />
-                Voltar para Login
+                Sair da conta
               </Button>
             </DialogFooter>
           </DialogContent>

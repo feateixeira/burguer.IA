@@ -102,7 +102,7 @@ const BusinessInsights = ({ tenantId }: { tenantId: string | null }) => {
       case 'stock_alert':
         return 'bg-destructive/10 text-destructive border-destructive/20';
       default:
-        return 'bg-purple-500/10 text-purple-600 border-purple-500/20';
+        return 'bg-secondary text-secondary-foreground border-border';
     }
   };
 

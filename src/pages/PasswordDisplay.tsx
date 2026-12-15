@@ -66,7 +66,7 @@ export default function PasswordDisplay() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/20 to-primary-glow/20 p-8">
+    <div className="min-h-screen bg-background p-8">
       <div className="max-w-7xl mx-auto space-y-8">
         <div className="text-center space-y-2">
           <h1 className="text-6xl font-bold">Painel de Senhas</h1>

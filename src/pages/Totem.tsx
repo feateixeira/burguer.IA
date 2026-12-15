@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -889,7 +890,7 @@ export default function Totem() {
 
   if (orderSuccess) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-primary/20 to-primary-glow/20 flex items-center justify-center p-8">
+      <div className="min-h-screen bg-background flex items-center justify-center p-8">
         <Card className="max-w-2xl w-full p-12">
           <div className="text-center space-y-6">
             <div className="flex justify-center">
@@ -969,7 +970,7 @@ export default function Totem() {
                     <div className="flex-1 min-w-0 pr-4">
                       <h3 className="text-xl font-semibold break-words">{item.name}</h3>
                       <p className="text-lg text-muted-foreground">
-                        R$ {item.price.toFixed(2)} x {item.quantity}
+                        {formatCurrency(item.price)} x {item.quantity}
                       </p>
                     </div>
                     <div className="flex items-center gap-4">
@@ -1001,7 +1002,7 @@ export default function Totem() {
                         <Plus className="h-5 w-5" />
                       </Button>
                       <p className="text-2xl font-bold ml-4 w-32 text-right">
-                        R$ {(item.price * item.quantity).toFixed(2)}
+                        {formatCurrency((item.price * item.quantity))}
                       </p>
                     </div>
                   </div>
@@ -1014,7 +1015,7 @@ export default function Totem() {
             <CardContent className="p-8">
               <div className="flex items-center justify-between text-3xl font-bold">
                 <span>Total:</span>
-                <span>R$ {getTotalPrice().toFixed(2)}</span>
+                <span>{formatCurrency(getTotalPrice())}</span>
               </div>
             </CardContent>
           </Card>
@@ -1117,7 +1118,7 @@ export default function Totem() {
                 {(() => {
                   const applied = getAppliedPromotionForProduct(item);
                   return applied ? (
-                    <div className="text-xs text-green-700 dark:text-green-300 font-medium mb-1">Promoção: {applied.promotionName}</div>
+                    <div className="text-xs text-success font-medium mb-1">Promoção: {applied.promotionName}</div>
                   ) : null;
                 })()}
                 <div className="mt-auto pt-2">
@@ -1127,17 +1128,17 @@ export default function Totem() {
                       return (
                         <div className="flex flex-col gap-1">
                           <p className="text-lg font-bold text-primary">
-                            R$ {applied.price.toFixed(2)}
+                            {formatCurrency(applied.price)}
                           </p>
                           <p className="text-xs line-through text-muted-foreground">
-                            R$ {item.price.toFixed(2)}
+                            {formatCurrency(item.price)}
                           </p>
                         </div>
                       );
                     }
                     return (
                       <p className="text-lg font-bold text-primary">
-                        R$ {item.price.toFixed(2)}
+                        {formatCurrency(item.price)}
                       </p>
                     );
                   })()}
@@ -1158,7 +1159,7 @@ export default function Totem() {
               <ShoppingCart className="h-6 w-6 mr-3" />
               Ver Carrinho ({getTotalItems()})
               <Badge variant="secondary" className="ml-3 text-lg px-3">
-                R$ {getTotalPrice().toFixed(2)}
+                {formatCurrency(getTotalPrice())}
               </Badge>
             </Button>
           </div>

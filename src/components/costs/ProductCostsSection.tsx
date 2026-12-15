@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Calculator, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/components/ui/use-toast";
+import { toast } from "sonner";
 
 interface Product {
   id: string;
@@ -54,7 +54,6 @@ export const ProductCostsSection = ({ establishmentId, ingredients }: ProductCos
   const [selectedIngredient, setSelectedIngredient] = useState("");
   const [ingredientQuantity, setIngredientQuantity] = useState("");
   const [profitMargin, setProfitMargin] = useState("");
-  const { toast } = useToast();
 
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
@@ -144,17 +143,10 @@ export const ProductCostsSection = ({ establishmentId, ingredients }: ProductCos
       setIngredientQuantity("");
       setIngredientDialogOpen(false);
 
-      toast({
-        title: "Success",
-        description: "Ingredient added to product",
-      });
+      toast.success("Ingrediente adicionado ao produto");
     } catch (error) {
       console.error('Error adding ingredient:', error);
-      toast({
-        title: "Error",
-        description: "Failed to add ingredient",
-        variant: "destructive",
-      });
+      toast.error("Não foi possível adicionar o ingrediente");
     }
   };
 
@@ -170,27 +162,16 @@ export const ProductCostsSection = ({ establishmentId, ingredients }: ProductCos
       await loadProductIngredients(selectedProduct!.id);
       await updateProductCosts();
 
-      toast({
-        title: "Success",
-        description: "Ingredient removed from product",
-      });
+      toast.success("Ingrediente removido do produto");
     } catch (error) {
       console.error('Error removing ingredient:', error);
-      toast({
-        title: "Error",
-        description: "Failed to remove ingredient",
-        variant: "destructive",
-      });
+      toast.error("Não foi possível remover o ingrediente");
     }
   };
 
   const updateProductCosts = async () => {
     if (!selectedProduct) {
-      toast({
-        title: "Erro",
-        description: "Nenhum produto selecionado",
-        variant: "destructive",
-      });
+      toast.error("Nenhum produto selecionado");
       return;
     }
 
@@ -277,17 +258,10 @@ export const ProductCostsSection = ({ establishmentId, ingredients }: ProductCos
       // Recarregar lista de produtos
       await loadProducts();
 
-      toast({
-        title: "Sucesso",
-        description: "Custos salvos com sucesso",
-      });
+      toast.success("Custos salvos com sucesso");
     } catch (error: any) {
       console.error('Error updating product costs:', error);
-      toast({
-        title: "Erro",
-        description: error?.message || "Falha ao salvar custos. Verifique o console para mais detalhes.",
-        variant: "destructive",
-      });
+      toast.error(error?.message || "Falha ao salvar custos. Verifique o console para mais detalhes.");
     }
   };
 
@@ -325,11 +299,11 @@ export const ProductCostsSection = ({ establishmentId, ingredients }: ProductCos
                   <div className="flex-1">
                     <h3 className="font-semibold">{product.name}</h3>
                     <div className="text-sm text-muted-foreground">
-                      <span className="mr-4">Preço atual: R$ {product.price.toFixed(2)}</span>
-                      <span className="mr-4">Custo variável: R$ {product.variable_cost.toFixed(2)}</span>
+                      <span className="mr-4">Preço atual: {formatCurrency(product.price)}</span>
+                      <span className="mr-4">Custo variável: {formatCurrency(product.variable_cost)}</span>
                       {product.suggested_price > 0 && (
                         <span className="text-primary font-medium">
-                          Preço sugerido: R$ {product.suggested_price.toFixed(2)}
+                          Preço sugerido: {formatCurrency(product.suggested_price)}
                         </span>
                       )}
                     </div>
@@ -480,7 +454,7 @@ export const ProductCostsSection = ({ establishmentId, ingredients }: ProductCos
 
                   <div className="flex justify-between text-sm text-muted-foreground">
                     <span>Preço Atual:</span>
-                    <span>R$ {selectedProduct?.price.toFixed(2)}</span>
+                    <span>{formatCurrency(selectedProduct?.price)}</span>
                   </div>
                 </div>
               </div>

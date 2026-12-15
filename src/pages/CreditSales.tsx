@@ -170,7 +170,7 @@ const CreditSales = () => {
 
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <CardTitle>Pedidos Fiado</CardTitle>
                 <div className="flex items-center gap-2">
                   <div className="relative">
@@ -237,7 +237,7 @@ const CreditSales = () => {
                         return (
                           <Card key={order.id} className={isOverdue ? 'border-destructive' : ''}>
                             <CardContent className="p-4">
-                              <div className="flex items-start justify-between">
+                              <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
                                 <div className="flex-1">
                                   <div className="flex items-center gap-2 mb-2">
                                     <span className="font-semibold text-lg">
@@ -307,7 +307,7 @@ const CreditSales = () => {
                                 </div>
 
                                 {!order.credit_received_at && (
-                                  <div className="ml-4">
+                                  <div className="w-full sm:ml-4 sm:w-auto">
                                     <Button
                                       onClick={() => handleReceivePayment(order.id)}
                                       className="flex items-center gap-2"

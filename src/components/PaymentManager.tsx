@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -61,9 +62,9 @@ const planIcons: Record<string, any> = {
 };
 
 const planColors: Record<string, string> = {
-  gold: 'from-warning to-primary',
-  platinum: 'from-info to-purple-500',
-  premium: 'from-purple-600 to-pink-600'
+  gold: 'bg-secondary text-foreground',
+  platinum: 'bg-highlight text-highlight-foreground',
+  premium: 'bg-primary text-primary-foreground'
 };
 
 export function PaymentManager() {
@@ -196,7 +197,7 @@ export function PaymentManager() {
                       {planNames[profile.plan_type]}
                     </Badge>
                     <span className="text-lg font-semibold">
-                      R$ {profile.plan_amount?.toFixed(2) || planPrices[profile.plan_type]?.toFixed(2)}/mês
+                      {formatCurrency(profile.plan_amount?.toFixed(2) || planPrices[profile.plan_type])}/mês
                     </span>
                   </div>
                 ) : (
@@ -323,7 +324,7 @@ export function PaymentManager() {
                   <p className="text-sm text-info mt-1">
                     Você receberá um alerta no dia 05 de cada mês com o valor proporcional ao seu plano.
                     {profile.plan_amount && (
-                      <span className="font-semibold"> Valor atual: R$ {profile.plan_amount.toFixed(2)}/mês</span>
+                      <span className="font-semibold"> Valor atual: {formatCurrency(profile.plan_amount)}/mês</span>
                     )}
                   </p>
                 </div>
@@ -348,7 +349,7 @@ export function PaymentManager() {
 
           {/* Mensagem de Upgrade */}
           {profile?.plan_type && (
-            <div className="bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/20 rounded-lg p-4 mb-6">
+            <div className="bg-accent rounded-lg p-4 mb-6">
               <div className="flex items-start gap-3">
                 <TrendingUp className="h-5 w-5 text-primary mt-0.5" />
                 <div>
@@ -396,26 +397,24 @@ export function PaymentManager() {
                   {/* Badge de Upgrade Recomendado */}
                   {isUpgrade && !isCurrentPlan && (
                     <div className="absolute top-2 right-2">
-                      <Badge className="bg-success text-white animate-pulse">
+                      <Badge className="bg-success">
                         <TrendingUp className="h-3 w-3 mr-1" />
                         Upgrade
                       </Badge>
                     </div>
                   )}
 
-                  {/* Gradiente de Fundo */}
-                  <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${planColors[planType]} opacity-60`} />
 
                   <CardContent className="p-6">
                     {/* Cabeçalho do Plano */}
                     <div className="flex items-center gap-3 mb-4">
-                      <div className={`p-3 rounded-lg bg-gradient-to-br ${planColors[planType]} text-white`}>
+                      <div className={`p-3 rounded-lg ${planColors[planType]}`}>
                         <Icon className="h-6 w-6" />
                       </div>
                       <div>
                         <h3 className="font-bold text-lg">{planNames[planType]}</h3>
                         <div className="flex items-baseline gap-1">
-                          <span className="text-2xl font-bold">R$ {planPrices[planType].toFixed(2)}</span>
+                          <span className="text-2xl font-bold">{formatCurrency(planPrices[planType])}</span>
                           <span className="text-sm text-muted-foreground">/mês</span>
                         </div>
                       </div>

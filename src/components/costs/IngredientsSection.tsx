@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Trash2, Edit, Plus, Package, AlertTriangle, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/components/ui/use-toast";
+import { toast } from "sonner";
 import { useConfirm } from "@/hooks/useConfirm";
 import { toast as sonnerToast } from "sonner";
 
@@ -60,7 +60,6 @@ export const IngredientsSection = ({ ingredients, establishmentId, onUpdate }: I
     reason: "",
   });
   const [lowStockIngredients, setLowStockIngredients] = useState<Ingredient[]>([]);
-  const { toast } = useToast();
   const confirmDialog = useConfirm();
 
   // Verificar ingredientes com estoque baixo
@@ -164,10 +163,7 @@ export const IngredientsSection = ({ ingredients, establishmentId, onUpdate }: I
         
         if (error) throw error;
         
-        toast({
-          title: "Success",
-          description: "Ingredient updated successfully",
-        });
+        toast.success("Ingrediente atualizado");
       } else {
         const { error } = await supabase
           .from('ingredients')
@@ -175,10 +171,7 @@ export const IngredientsSection = ({ ingredients, establishmentId, onUpdate }: I
         
         if (error) throw error;
         
-        toast({
-          title: "Success", 
-          description: "Ingredient created successfully",
-        });
+        toast.success("Ingrediente criado");
       }
 
       setDialogOpen(false);
@@ -186,11 +179,7 @@ export const IngredientsSection = ({ ingredients, establishmentId, onUpdate }: I
       onUpdate();
     } catch (error) {
       console.error('Error saving ingredient:', error);
-      toast({
-        title: "Error",
-        description: "Failed to save ingredient",
-        variant: "destructive",
-      });
+      toast.error("Não foi possível salvar o ingrediente");
     }
   };
 
@@ -206,19 +195,12 @@ export const IngredientsSection = ({ ingredients, establishmentId, onUpdate }: I
 
       if (error) throw error;
 
-      toast({
-        title: "Success",
-        description: "Ingredient deleted successfully",
-      });
+      toast.success("Ingrediente excluído");
 
       onUpdate();
     } catch (error) {
       console.error('Error deleting ingredient:', error);
-      toast({
-        title: "Error",
-        description: "Failed to delete ingredient",
-        variant: "destructive",
-      });
+      toast.error("Não foi possível excluir o ingrediente");
     }
   };
 
@@ -309,11 +291,7 @@ export const IngredientsSection = ({ ingredients, establishmentId, onUpdate }: I
 
     const adjustment = parseBrazilianNumber(stockAdjustData.adjustment);
     if (adjustment === 0) {
-      toast({
-        title: "Erro",
-        description: "O ajuste não pode ser zero",
-        variant: "destructive",
-      });
+      toast.error("O ajuste não pode ser zero");
       return;
     }
 
@@ -338,11 +316,7 @@ export const IngredientsSection = ({ ingredients, establishmentId, onUpdate }: I
         throw new Error(data?.error || 'Erro ao ajustar estoque');
       }
     } catch (error: any) {
-      toast({
-        title: "Erro",
-        description: error?.message || "Falha ao ajustar estoque",
-        variant: "destructive",
-      });
+      toast.error(error?.message || "Falha ao ajustar estoque");
     }
   };
 

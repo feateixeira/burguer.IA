@@ -247,8 +247,8 @@ export const DeliveryBoysManager: React.FC<DeliveryBoysManagerProps> = ({ establ
                     >
                       <Edit className="h-4 w-4" />
                     </Button>
-                    <Button
-                      variant="destructive"
+                    <Button className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      variant="ghost"
                       size="sm"
                       onClick={() => handleDelete(boy)}
                     >

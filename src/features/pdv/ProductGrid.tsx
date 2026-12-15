@@ -1,15 +1,13 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { useState, type ReactNode } from "react";
+import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, ChevronDown, ChevronUp } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/utils/currency";
 import type { AppliedPromotion, Product } from "./types";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 interface ProductGridProps {
   searchTerm: string;
   setSearchTerm: (v: string) => void;
-  combosOpen: boolean;
-  setCombosOpen: (v: boolean) => void;
   combos: any[];
   handleProductClick: (product: Product) => void | Promise<void>;
   addComboToCart: (combo: any) => void;
@@ -17,147 +15,150 @@ interface ProductGridProps {
   getAppliedPromotionForProduct: (product: Product) => AppliedPromotion | null;
 }
 
-/** Busca, produtos por categoria (com promoções) e combos do PDV. */
-export function ProductGrid({ searchTerm, setSearchTerm, combosOpen, setCombosOpen, combos, handleProductClick, addComboToCart, getProductsByCategory, getAppliedPromotionForProduct }: ProductGridProps) {
+const ALL = "Todos";
+const COMBOS = "Combos";
+
+interface TileProps {
+  name: string;
+  detail?: string;
+  price: number;
+  oldPrice?: number;
+  promotion?: string;
+  onClick: () => void;
+}
+
+/** Bloco de produto: o bloco inteiro é o botão de adicionar. */
+function Tile({ name, detail, price, oldPrice, promotion, onClick }: TileProps) {
   return (
-    <div className="lg:col-span-2">
-      <Card>
-        <CardHeader>
-          <div className="flex justify-between items-center">
-            <CardTitle>Produtos</CardTitle>
-            <div className="relative w-64">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                id="pdv-product-search"
-                placeholder="Buscar produtos..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {(() => {
-            const productsByCategory = getProductsByCategory();
-            const hasProducts = Object.values(productsByCategory).some(products => products.length > 0);
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-[6.5rem] flex-col rounded-xl border bg-card p-3 text-left shadow-card transition-[border-color,box-shadow,transform] duration-150 hover:border-primary hover:shadow-raised active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="line-clamp-2 text-sm font-medium leading-snug">{name}</span>
+      {detail && <span className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{detail}</span>}
+      <span className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-2">
+        <span className="font-display text-base font-semibold text-primary">{formatCurrency(price)}</span>
+        {oldPrice !== undefined && <span className="text-xs text-muted-foreground line-through">{formatCurrency(oldPrice)}</span>}
+      </span>
+      {promotion && <span className="mt-1 w-fit max-w-full truncate rounded bg-highlight/35 px-1.5 text-xs">{promotion}</span>}
+    </button>
+  );
+}
 
-            if (!hasProducts) {
-              return (
-                <div className="text-center py-8">
-                  <p className="text-muted-foreground">Nenhum produto encontrado</p>
-                </div>
-              );
-            }
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-3 text-lg font-semibold tracking-tight">{title}</h2>
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">{children}</div>
+    </section>
+  );
+}
 
-            return (
-              <div className="space-y-6">
-                {Object.entries(productsByCategory).map(([categoryName, categoryProducts]) => {
-                  if (categoryProducts.length === 0) return null;
+/** Busca, filtro por categoria, produtos (com promoções) e combos do PDV. */
+export function ProductGrid({
+  searchTerm,
+  setSearchTerm,
+  combos,
+  handleProductClick,
+  addComboToCart,
+  getProductsByCategory,
+  getAppliedPromotionForProduct,
+}: ProductGridProps) {
+  const [selected, setSelected] = useState(ALL);
 
-                  return (
-                    <div key={categoryName}>
-                      <h3 className="text-base font-semibold mb-2 text-primary border-b border-border pb-1">
-                        {categoryName}
-                      </h3>
-                      <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-2">
-                        {categoryProducts.map((product) => (
-                          <Card key={product.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleProductClick(product)}>
-                            <CardContent className="p-2">
-                              <div className="space-y-1">
-                                <h4 className="font-medium text-xs leading-tight line-clamp-2">{product.name}</h4>
-                                <p className="text-xs text-muted-foreground line-clamp-1">
-                                  {product.description}
-                                </p>
-                                <div className="flex justify-between items-center">
-                                  {(() => {
-                                    const applied = getAppliedPromotionForProduct(product);
-                                    if (applied) {
-                                      return (
-                                        <div className="flex items-center gap-2">
-                                          <span className="font-bold text-primary text-sm">R$ {applied.price.toFixed(2)}</span>
-                                          <span className="text-xs line-through text-muted-foreground">R$ {product.price.toFixed(2)}</span>
-                                        </div>
-                                      );
-                                    }
-                                    return (
-                                      <span className="font-bold text-primary text-sm">R$ {product.price.toFixed(2)}</span>
-                                    );
-                                  })()}
-                                  <Button
-                                    size="sm"
-                                    onClick={(e) => { e.stopPropagation(); handleProductClick(product); }}
-                                    className="h-6 w-6 p-0"
-                                  >
-                                    <Plus className="h-3 w-3" />
-                                  </Button>
-                                </div>
-                                {(() => {
-                                  const applied = getAppliedPromotionForProduct(product);
-                                  return applied ? (
-                                    <div className="text-[10px] text-success">Promoção: {applied.promotionName}</div>
-                                  ) : null;
-                                })()}
-                              </div>
-                            </CardContent>
-                          </Card>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })()}
+  const categories = Object.entries(getProductsByCategory()).filter(([, products]) => products.length > 0);
+  const term = searchTerm.trim().toLowerCase();
+  const shownCombos = (combos ?? []).filter((combo: any) => !term || combo.name.toLowerCase().includes(term));
+  const filters = [ALL, ...categories.map(([name]) => name), ...(shownCombos.length > 0 ? [COMBOS] : [])];
+  // Se a busca esvaziar a categoria escolhida, mostra tudo em vez de uma tela vazia.
+  const current = filters.includes(selected) ? selected : ALL;
+  const isEmpty = categories.length === 0 && shownCombos.length === 0;
 
-          {/* Combos - exibidos por último */}
-          {combos && combos.length > 0 && (
-            <div className="mt-6">
-              <Collapsible open={combosOpen} onOpenChange={setCombosOpen}>
-                <CollapsibleTrigger className="w-full">
-                  <div className="flex items-center justify-between text-base font-semibold mb-2 text-primary border-b border-border pb-1 hover:opacity-80 transition-opacity cursor-pointer">
-                    <span>Combos</span>
-                    {combosOpen ? (
-                      <ChevronUp className="h-4 w-4" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" />
-                    )}
-                  </div>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-2 mt-2">
-                    {combos
-                      .filter((c: any) => !searchTerm || c.name.toLowerCase().includes(searchTerm.toLowerCase()))
-                      .map((combo: any) => (
-                        <Card key={combo.id} className="cursor-pointer hover:shadow-md transition-shadow">
-                          <CardContent className="p-2">
-                            <div className="space-y-1">
-                              <h4 className="font-medium text-xs leading-tight line-clamp-2">{combo.name}</h4>
-                              <div className="text-[11px] text-muted-foreground line-clamp-2">
-                                {(combo.combo_items?.length || 0)} item(s)
-                              </div>
-                              <div className="flex justify-between items-center">
-                                <span className="font-bold text-primary text-sm">
-                                  R$ {Number(combo.price || 0).toFixed(2)}
-                                </span>
-                                <Button
-                                  size="sm"
-                                  onClick={() => addComboToCart(combo)}
-                                  className="h-6 w-6 p-0">
-                                  <Plus className="h-3 w-3" />
-                                </Button>
-                              </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      ))}
-                  </div>
-                </CollapsibleContent>
-              </Collapsible>
-            </div>
+  return (
+    <div className="min-w-0 space-y-5">
+      <div className="space-y-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="pdv-product-search"
+            aria-label="Buscar produtos"
+            placeholder="Buscar produto"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="h-12 rounded-xl pl-12 pr-12 text-base"
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              aria-label="Limpar busca"
+              onClick={() => setSearchTerm("")}
+              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
           )}
-        </CardContent>
-      </Card>
+        </div>
+        {filters.length > 2 && (
+          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible" role="group" aria-label="Categorias">
+            {filters.map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={name === current}
+                onClick={() => setSelected(name)}
+                className={cn(
+                  "h-10 shrink-0 rounded-lg border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  name === current ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-primary/40 hover:bg-accent",
+                )}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {isEmpty && (
+        <p className="rounded-2xl border border-dashed py-16 text-center text-muted-foreground">
+          {term ? `Nenhum produto com "${searchTerm}"` : "Nenhum produto cadastrado"}
+        </p>
+      )}
+
+      {categories
+        .filter(([name]) => current === ALL || current === name)
+        .map(([name, products]) => (
+          <Section key={name} title={name}>
+            {products.map((product) => {
+              const promotion = getAppliedPromotionForProduct(product);
+              return (
+                <Tile
+                  key={product.id}
+                  name={product.name}
+                  detail={product.description}
+                  price={promotion ? promotion.price : product.price}
+                  oldPrice={promotion ? product.price : undefined}
+                  promotion={promotion?.promotionName}
+                  onClick={() => handleProductClick(product)}
+                />
+              );
+            })}
+          </Section>
+        ))}
+
+      {shownCombos.length > 0 && (current === ALL || current === COMBOS) && (
+        <Section title={COMBOS}>
+          {shownCombos.map((combo: any) => (
+            <Tile
+              key={combo.id}
+              name={combo.name}
+              detail={`${combo.combo_items?.length || 0} ${combo.combo_items?.length === 1 ? "item" : "itens"}`}
+              price={Number(combo.price || 0)}
+              onClick={() => addComboToCart(combo)}
+            />
+          ))}
+        </Section>
+      )}
     </div>
   );
 }

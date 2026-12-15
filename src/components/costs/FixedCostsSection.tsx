@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Trash2, Edit, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/components/ui/use-toast";
+import { toast } from "sonner";
 import { useConfirm } from "@/hooks/useConfirm";
 
 interface FixedCost {
@@ -34,7 +35,6 @@ export const FixedCostsSection = ({ fixedCosts, establishmentId, onUpdate }: Fix
     start_date: "",
     recurrence: "monthly" as 'monthly' | 'yearly' | 'one_time',
   });
-  const { toast } = useToast();
   const confirmDialog = useConfirm();
 
   const resetForm = () => {
@@ -106,10 +106,7 @@ export const FixedCostsSection = ({ fixedCosts, establishmentId, onUpdate }: Fix
         
         if (error) throw error;
         
-        toast({
-          title: "Success",
-          description: "Fixed cost updated successfully",
-        });
+        toast.success("Custo fixo atualizado");
       } else {
         const { error } = await supabase
           .from('fixed_costs')
@@ -117,10 +114,7 @@ export const FixedCostsSection = ({ fixedCosts, establishmentId, onUpdate }: Fix
         
         if (error) throw error;
         
-        toast({
-          title: "Success", 
-          description: "Fixed cost created successfully",
-        });
+        toast.success("Custo fixo criado");
       }
 
       setDialogOpen(false);
@@ -128,11 +122,7 @@ export const FixedCostsSection = ({ fixedCosts, establishmentId, onUpdate }: Fix
       onUpdate();
     } catch (error) {
       console.error('Error saving fixed cost:', error);
-      toast({
-        title: "Error",
-        description: "Failed to save fixed cost",
-        variant: "destructive",
-      });
+      toast.error("Não foi possível salvar o custo fixo");
     }
   };
 
@@ -148,19 +138,12 @@ export const FixedCostsSection = ({ fixedCosts, establishmentId, onUpdate }: Fix
 
       if (error) throw error;
 
-      toast({
-        title: "Success",
-        description: "Fixed cost deleted successfully",
-      });
+      toast.success("Custo fixo excluído");
 
       onUpdate();
     } catch (error) {
       console.error('Error deleting fixed cost:', error);
-      toast({
-        title: "Error",
-        description: "Failed to delete fixed cost",
-        variant: "destructive",
-      });
+      toast.error("Não foi possível excluir o custo fixo");
     }
   };
 
@@ -287,11 +270,11 @@ export const FixedCostsSection = ({ fixedCosts, establishmentId, onUpdate }: Fix
                   <h3 className="font-semibold">{cost.name}</h3>
                   <div className="text-sm text-muted-foreground">
                     <span className="mr-4">
-                      R$ {cost.amount.toFixed(2)} ({getRecurrenceLabel(cost.recurrence)})
+                      {formatCurrency(cost.amount)} ({getRecurrenceLabel(cost.recurrence)})
                     </span>
                     {cost.recurrence !== 'monthly' && (
                       <span className="text-primary font-medium">
-                        R$ {getMonthlyAmount(cost).toFixed(2)}/mês
+                        {formatCurrency(getMonthlyAmount(cost))}/mês
                       </span>
                     )}
                   </div>

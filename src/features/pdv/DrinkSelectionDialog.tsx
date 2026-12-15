@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -53,7 +54,7 @@ export function DrinkSelectionDialog({ showDrinkDialog, setShowDrinkDialog, pend
                       {drink.name}
                     </Label>
                     <p className={`text-xs ${selectedDrink?.id === drink.id ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
-                      R$ {drink.price.toFixed(2)}
+                      {formatCurrency(drink.price)}
                     </p>
                   </div>
                 </div>

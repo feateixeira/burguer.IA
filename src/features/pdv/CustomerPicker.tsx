@@ -24,7 +24,7 @@ export function CustomerPicker({ customerPhone, setCustomerPhone, setCustomerNam
       <Label className="text-sm font-medium">Cliente</Label>
       <div className="relative">
         <Input
-          placeholder="Nome do cliente ou buscar cadastrado..."
+          placeholder="Nome ou cliente cadastrado"
           value={customerSearch}
           onChange={(e) => {
             setCustomerSearch(e.target.value);
@@ -38,11 +38,11 @@ export function CustomerPicker({ customerPhone, setCustomerPhone, setCustomerNam
         />
 
         {showCustomerDropdown && getFilteredCustomers().length > 0 && (
-          <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg max-h-48 overflow-y-auto">
+          <div className="absolute z-50 w-full mt-1 bg-popover border rounded-xl p-1 shadow-raised max-h-48 overflow-y-auto">
             {getFilteredCustomers().map((customer) => (
               <div
                 key={customer.id}
-                className="p-2 hover:bg-accent cursor-pointer"
+                className="rounded-md p-2 hover:bg-accent cursor-pointer"
                 onClick={() => selectCustomer(customer)}
               >
                 <div className="flex justify-between items-center">
@@ -70,7 +70,7 @@ export function CustomerPicker({ customerPhone, setCustomerPhone, setCustomerNam
       </div>
 
       {selectedCustomer && (
-        <div className="p-2 bg-success/10 border border-success/30 rounded">
+        <div className="rounded-lg bg-success/10 px-3 py-2">
           <div className="flex justify-between items-center">
             <div>
               <p className="text-sm font-medium text-success">

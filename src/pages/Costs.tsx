@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,7 +8,7 @@ import { FixedCostsSection } from "@/components/costs/FixedCostsSection";
 import { IngredientsSection } from "@/components/costs/IngredientsSection";
 import { ProductCostsSection } from "@/components/costs/ProductCostsSection";
 import { CostsDashboard } from "@/components/costs/CostsDashboard";
-import { useToast } from "@/components/ui/use-toast";
+import { toast } from "sonner";
 import { SectionHeader } from "@/components/layout/PageHeader";
 
 interface FixedCost {
@@ -36,7 +37,6 @@ const Costs = () => {
   const [establishmentId, setEstablishmentId] = useState<string | null>(null);
   const [fixedCosts, setFixedCosts] = useState<FixedCost[]>([]);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
-  const { toast } = useToast();
 
   useEffect(() => {
     checkAuth();
@@ -63,11 +63,7 @@ const Costs = () => {
       }
     } catch (error) {
       console.error('Error checking auth:', error);
-      toast({
-        title: "Error",
-        description: "Failed to load user data",
-        variant: "destructive",
-      });
+      toast.error("Não foi possível carregar os dados da conta");
     } finally {
       setLoading(false);
     }
@@ -99,11 +95,7 @@ const Costs = () => {
 
     } catch (error) {
       console.error('Error loading data:', error);
-      toast({
-        title: "Error",
-        description: "Failed to load costs data",
-        variant: "destructive",
-      });
+      toast.error("Não foi possível carregar os custos");
     }
   };
 
@@ -116,7 +108,7 @@ const Costs = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="w-full">Loading...</div>
+        <p className="text-muted-foreground">Carregando custos...</p>
       </div>
     );
   }
@@ -137,7 +129,7 @@ const Costs = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                R$ {totalFixedCosts.toFixed(2)}
+                {formatCurrency(totalFixedCosts)}
               </div>
               <p className="text-xs text-muted-foreground">
                 {fixedCosts.length} itens cadastrados
@@ -189,7 +181,7 @@ const Costs = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                R$ {ingredients.reduce((sum, ing) => sum + ing.total_cost, 0).toFixed(2)}
+                {formatCurrency(ingredients.reduce((sum, ing) => sum + ing.total_cost, 0))}
               </div>
               <p className="text-xs text-muted-foreground">
                 Em ingredientes
@@ -200,7 +192,7 @@ const Costs = () => {
 
         <Tabs defaultValue="dashboard" className="w-full">
           <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
+            <TabsTrigger value="dashboard">Resumo</TabsTrigger>
             <TabsTrigger value="fixed">Custos Fixos</TabsTrigger>
             <TabsTrigger value="ingredients">Ingredientes</TabsTrigger>
             <TabsTrigger value="products">Produtos</TabsTrigger>

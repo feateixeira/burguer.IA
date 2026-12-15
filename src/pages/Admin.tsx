@@ -689,7 +689,7 @@ export default function Admin() {
       case 'blocked':
         return <Badge className="bg-destructive">Bloqueado</Badge>;
       case 'cancelled':
-        return <Badge className="bg-gray-500">Cancelado</Badge>;
+        return <Badge variant="secondary">Cancelado</Badge>;
       default:
         return <Badge>{status}</Badge>;
     }
@@ -1160,9 +1160,9 @@ export default function Admin() {
                       </Tooltip>
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <Button
+                          <Button className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                             size="sm"
-                            variant="destructive"
+                            variant="ghost"
                             onClick={() => handleDeleteUser(user.id)}
                           >
                             <Trash2 className="h-4 w-4" />

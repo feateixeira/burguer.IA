@@ -385,7 +385,7 @@ const Settings = () => {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary"></div>
+          <div className="animate-spin rounded-full mx-auto h-10 w-10 border-b-2 border-primary"></div>
           <p className="mt-4 text-muted-foreground">Carregando configurações...</p>
         </div>
       </div>

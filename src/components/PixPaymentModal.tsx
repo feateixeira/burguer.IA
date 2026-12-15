@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -206,7 +207,7 @@ export const PixPaymentModal = ({ open, onClose, orderId, amount, onPaymentConfi
             Pagamento via PIX
           </DialogTitle>
           <DialogDescription>
-            Valor: R$ {amount.toFixed(2)}
+            Valor: {formatCurrency(amount)}
           </DialogDescription>
         </DialogHeader>
 

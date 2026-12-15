@@ -11,7 +11,7 @@ export function OrderNotificationProvider({ children }: { children: React.ReactN
 
   useEffect(() => {
     // Only load establishment on authenticated pages
-    const publicRoutes = ['/', '/landing', '/totem', '/password-display'];
+    const publicRoutes = ['/', '/totem', '/password-display'];
     if (publicRoutes.includes(location.pathname)) {
       setEstablishmentId(null); // Limpar quando em rota pública
       return;

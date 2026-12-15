@@ -1,7 +1,5 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { DollarSign, ShoppingCart, Users, Target, CheckCircle, Gift } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Card } from "@/components/ui/card";
 import { formatCurrency, formatNumber } from "./format";
 import type { DashboardData } from "./loadDashboardData";
 
@@ -9,96 +7,59 @@ interface KpiCardsProps {
   dashboardData: DashboardData;
   establishment: any;
   timeRange: string;
-  customRange: { start: string; end: string } | null;
+  activeProductsCount: number;
 }
 
-/** Cards de faturamento, pedidos, ticket médio e clientes do período. */
-export function KpiCards({ dashboardData, establishment, timeRange, customRange }: KpiCardsProps) {
+const GOAL_FIELD: Record<string, string> = { hoje: "daily_goal", semana: "weekly_goal", mes: "monthly_goal" };
+const PERIOD_LABEL: Record<string, string> = { hoje: "hoje", semana: "nos últimos 7 dias", mes: "neste mês", custom: "no período" };
+
+function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="grid gap-4 lg:grid-cols-4">
-      <Card className="border-l-4 border-l-primary shadow-sm hover:shadow-md transition-shadow">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">
-            Faturamento {timeRange === 'custom' && customRange ? 'no Período' : timeRange === 'hoje' ? 'Hoje' : timeRange === 'semana' ? 'na Semana' : 'no Mês'}
-          </CardTitle>
-          <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-            <DollarSign className="h-5 w-5 text-primary" />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="text-3xl font-bold mb-2">R$ {formatCurrency(dashboardData.totalRevenue)}</div>
-          {establishment?.daily_goal && establishment.daily_goal > 0 && (
-            <>
-              <Progress 
-                value={Math.min((dashboardData.totalRevenue / (timeRange === 'hoje' ? establishment.daily_goal : timeRange === 'semana' ? establishment.weekly_goal || 1 : establishment.monthly_goal || 1)) * 100, 100)} 
-                className="mt-3 h-2.5" 
-              />
-              <p className="text-xs text-muted-foreground mt-2">
-                Meta: R$ {formatCurrency(timeRange === 'hoje' ? establishment?.daily_goal || 0 : timeRange === 'semana' ? establishment?.weekly_goal || 0 : establishment?.monthly_goal || 0)}
-              </p>
-            </>
-          )}
-        </CardContent>
-      </Card>
-      
-      <Card className="border-l-4 border-l-info shadow-sm hover:shadow-md transition-shadow">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">
-            Pedidos {timeRange === 'custom' && customRange ? 'no Período' : timeRange === 'hoje' ? 'Hoje' : timeRange === 'semana' ? 'na Semana' : 'no Mês'}
-          </CardTitle>
-          <div className="h-10 w-10 rounded-full bg-info/10 flex items-center justify-center">
-            <ShoppingCart className="h-5 w-5 text-info" />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="text-3xl font-bold mb-2">{formatNumber(dashboardData.totalOrders)}</div>
-          <div className="flex space-x-2 mt-3">
-            <Badge variant="secondary" className="text-xs bg-success/10 text-success border-success/30">
-              <CheckCircle className="h-3 w-3 mr-1" />
-              {formatNumber(dashboardData.totalOrders)} Concluídos
-            </Badge>
-          </div>
-        </CardContent>
-      </Card>
-      
-      <Card className="border-l-4 border-l-success shadow-sm hover:shadow-md transition-shadow">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">
-            Ticket Médio
-          </CardTitle>
-          <div className="h-10 w-10 rounded-full bg-success/10 flex items-center justify-center">
-            <Target className="h-5 w-5 text-success" />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="text-3xl font-bold mb-2">R$ {formatCurrency(dashboardData.averageTicket)}</div>
-          <div className="mt-3">
-            <p className="text-xs text-muted-foreground">
-              Baseado em {formatNumber(dashboardData.totalOrders)} {dashboardData.totalOrders === 1 ? 'pedido' : 'pedidos'}
+    <Card className="flex flex-col justify-between gap-4 p-5">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <div>
+        <p className="font-display text-3xl font-semibold tracking-tight">{value}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
+      </div>
+    </Card>
+  );
+}
+
+/** Números do período: faturamento com a meta em destaque, pedidos, ticket e clientes. */
+export function KpiCards({ dashboardData, establishment, timeRange, activeProductsCount }: KpiCardsProps) {
+  const goal = Number(establishment?.[GOAL_FIELD[timeRange]]) || 0;
+  const reached = goal > 0 ? (dashboardData.totalRevenue / goal) * 100 : 0;
+  const period = PERIOD_LABEL[timeRange] ?? PERIOD_LABEL.custom;
+
+  return (
+    <div className="grid gap-4 sm:grid-cols-3 xl:grid-cols-[1.6fr_1fr_1fr_1fr]">
+      <section className="flex flex-col justify-between gap-6 rounded-2xl bg-sidebar p-6 text-sidebar-accent-foreground sm:col-span-3 xl:col-span-1">
+        <div>
+          <p className="text-sm text-sidebar-foreground">Faturamento {period}</p>
+          <p className="mt-2 font-display text-4xl font-semibold tracking-tight sm:text-[2.75rem] sm:leading-none">
+            R$ {formatCurrency(dashboardData.totalRevenue)}
+          </p>
+        </div>
+        {goal > 0 ? (
+          <div>
+            <div className="h-2 overflow-hidden rounded bg-sidebar-border">
+              <div className="h-2 rounded bg-highlight" style={{ width: `${Math.min(reached, 100)}%` }} />
+            </div>
+            <p className="mt-2 text-sm text-sidebar-foreground">
+              {reached.toFixed(0)}% da meta de R$ {formatCurrency(goal)}
             </p>
           </div>
-        </CardContent>
-      </Card>
-      
-      <Card className="border-l-4 border-l-primary shadow-sm hover:shadow-md transition-shadow">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">
-            Clientes
-          </CardTitle>
-          <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-            <Users className="h-5 w-5 text-primary" />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="text-3xl font-bold mb-2">{formatNumber(dashboardData.totalCustomers)}</div>
-          <div className="flex space-x-2 mt-3">
-            <Badge variant="outline" className="text-xs">
-              <Gift className="h-3 w-3 mr-1" />
-              {formatNumber(dashboardData.totalCustomers)} {dashboardData.totalCustomers === 1 ? 'Cliente' : 'Clientes'}
-            </Badge>
-          </div>
-        </CardContent>
-      </Card>
+        ) : (
+          timeRange !== "custom" && (
+            <Link to="/settings" className="text-sm text-highlight underline-offset-4 hover:underline">
+              Definir uma meta de vendas
+            </Link>
+          )
+        )}
+      </section>
+      <Stat label={`Pedidos ${period}`} value={formatNumber(dashboardData.totalOrders)} hint={`${formatNumber(activeProductsCount)} produtos ativos`} />
+      <Stat label="Ticket médio" value={`R$ ${formatCurrency(dashboardData.averageTicket)}`} hint="por pedido" />
+      <Stat label="Clientes novos" value={formatNumber(dashboardData.totalCustomers)} hint="cadastrados neste mês" />
     </div>
   );
 }

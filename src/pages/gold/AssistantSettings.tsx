@@ -43,13 +43,13 @@ const AssistantSettings = () => {
 
       if (error || !profile) {
         toast.error("Erro ao carregar perfil");
-        navigate("/dashboard");
+        navigate("/finance/dashboard");
         return;
       }
 
       if (profile.plan_type !== 'gold') {
         toast.error("Esta funcionalidade é exclusiva para o Plano Standard");
-        navigate("/dashboard");
+        navigate("/finance/dashboard");
         return;
       }
 
@@ -58,7 +58,7 @@ const AssistantSettings = () => {
     } catch (error) {
       console.error("Error checking access:", error);
       toast.error("Erro ao verificar acesso");
-      navigate("/dashboard");
+      navigate("/finance/dashboard");
     }
   };
 

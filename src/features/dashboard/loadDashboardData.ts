@@ -128,7 +128,7 @@ export async function loadDashboardDataFromDb(
     // Para Dashboard, só precisamos de: total_amount, created_at, status, site_category_quantities
     let ordersQuery = supabase
       .from("orders")
-      .select("id, total_amount, created_at, status, payment_method, payment_status, site_category_quantities, source_domain, channel, origin, accepted_and_printed_at, notes, subtotal, order_items(product_id, quantity, unit_price, total_price)")
+      .select("id, order_number, customer_name, total_amount, created_at, status, payment_method, payment_status, site_category_quantities, source_domain, channel, origin, accepted_and_printed_at, notes, subtotal, order_items(product_id, quantity, unit_price, total_price)")
       .eq("establishment_id", profile.establishment_id)
       .gte("created_at", startDate.toISOString())
       .lte("created_at", endDate.toISOString());
@@ -919,7 +919,7 @@ export async function loadDashboardDataFromDb(
       }
     }
     
-    // Gerar array de horários de pico (a cada 2 horas)
+    // Gerar array de horários de pico (hora a hora)
     const peakHoursArray: string[] = [];
     
     // Se o range inclui meia-noite (peakHoursEnd = 24), incluir 00:00
@@ -927,7 +927,7 @@ export async function loadDashboardDataFromDb(
     const endHour = shouldIncludeMidnight ? 24 : peakHoursEnd;
     
     
-    for (let h = peakHoursStart; h <= endHour; h += 2) {
+    for (let h = peakHoursStart; h <= endHour; h += 1) {
       // Se h = 24, mostrar como 00:00
       if (h === 24) {
         peakHoursArray.push('00:00');
@@ -938,7 +938,7 @@ export async function loadDashboardDataFromDb(
     
     // Se não gerou nenhum horário, usar padrão
     if (peakHoursArray.length === 0) {
-      peakHoursArray.push('10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '22:00');
+      peakHoursArray.push('10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00');
     }
     
     

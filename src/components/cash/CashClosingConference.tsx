@@ -64,7 +64,7 @@ export function CashClosingConference({
 
       {pedidosAConfirmar > 0 && (
         <div
-          className="bg-[#fff7ed] border border-[#fed7aa] border-l-4 border-l-[#f97316] rounded-lg px-4 py-3 text-[#9a3412] text-[13px]"
+          className="rounded-lg bg-highlight/25 px-4 py-3 text-[13px]"
           role="alert"
         >
           ⚠️ <strong>{pedidosAConfirmar} pedido(s)</strong> com pagamento{" "}
@@ -88,16 +88,16 @@ export function CashClosingConference({
           return (
             <div
               key={key}
-              className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_110px] items-center gap-3 p-3 bg-[#f9fafb] dark:bg-muted/40 rounded-lg"
+              className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_110px] items-center gap-3 p-3 bg-secondary/60 rounded-lg"
             >
               <div>
-                <span className="text-xs text-[#6b7280] dark:text-muted-foreground block sm:hidden mb-0.5">
+                <span className="text-xs text-muted-foreground block sm:hidden mb-0.5">
                   {label} esperado
                 </span>
-                <span className="text-xs text-[#6b7280] dark:text-muted-foreground hidden sm:block">
+                <span className="text-xs text-muted-foreground hidden sm:block">
                   {label} Esperado
                 </span>
-                <span className="text-base font-bold text-[#111827] dark:text-foreground">
+                <span className="text-base font-bold text-foreground">
                   {formatCurrency(expected)}
                 </span>
                 {key === "dinheiro" && openingAmount > 0 && (
@@ -114,7 +114,7 @@ export function CashClosingConference({
                   type="text"
                   inputMode="decimal"
                   placeholder="0,00"
-                  className="border-[1.5px] border-[#e5e7eb] focus-visible:ring-[#f97316] focus-visible:border-[#f97316]"
+                  className=""
                   value={valoresReais[key] ?? ""}
                   onChange={(e) =>
                     setValoresReais((prev) => ({ ...prev, [key]: e.target.value }))
@@ -128,10 +128,10 @@ export function CashClosingConference({
                 <div
                   className={cn(
                     "text-[13px] font-bold text-center w-full py-1.5 rounded-md",
-                    tone === "vazio" && "text-[#9ca3af]",
-                    tone === "ok" && "text-[#16a34a] bg-success/10",
-                    tone === "sobra" && "text-[#d97706] bg-warning/10",
-                    tone === "falta" && "text-[#dc2626] bg-destructive/10"
+                    tone === "vazio" && "text-muted-foreground",
+                    tone === "ok" && "text-success bg-success/10",
+                    tone === "sobra" && "text-warning bg-warning/10",
+                    tone === "falta" && "text-destructive bg-destructive/10"
                   )}
                 >
                   {diff === null ? "—" : formatDiffLabel(diff)}

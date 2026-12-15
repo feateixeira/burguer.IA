@@ -1,12 +1,9 @@
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
+import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { ThemeProvider } from "@/hooks/useTheme";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import { OrderNotificationProvider } from "@/components/OrderNotificationProvider";
 import { AdminNotificationDisplay } from "@/components/AdminNotificationDisplay";
-import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Admin from "./pages/Admin";
 import PDV from "./pages/PDV";
@@ -50,10 +47,8 @@ const AppContent = () => {
   useSessionCleanup();
 
   return (
-    <ThemeProvider>
       <TooltipProvider>
         <Toaster />
-        <Sonner />
         <BrowserRouter
           future={{
             v7_startTransition: true,
@@ -84,7 +79,12 @@ const AppContent = () => {
                 <Route path="/gold/assistant" element={<Assistant />} />
                 <Route path="/gold/assistant/settings" element={<AssistantSettings />} />
                 <Route path="/gold/whatsapp" element={<WhatsApp />} />
-                <Route path="/landing" element={<Index />} />
+                {/* Endereços antigos que ainda podem estar salvos nos favoritos */}
+                <Route path="/landing" element={<Navigate to="/" replace />} />
+                <Route path="/dashboard" element={<Navigate to="/finance/dashboard" replace />} />
+                <Route path="/products" element={<Navigate to="/cadastros/products" replace />} />
+                <Route path="/customers" element={<Navigate to="/cadastros/customers" replace />} />
+                <Route path="/costs" element={<Navigate to="/finance/costs" replace />} />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
               </Routes>
@@ -95,7 +95,6 @@ const AppContent = () => {
           </OrderNotificationProvider>
         </BrowserRouter>
       </TooltipProvider>
-    </ThemeProvider>
   );
 };
 

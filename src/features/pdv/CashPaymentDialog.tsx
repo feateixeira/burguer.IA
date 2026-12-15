@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,7 +33,7 @@ export function CashPaymentDialog({ showCashModal, setShowCashModal, selectedCus
           <div>
             <Label>Total da venda</Label>
             <div className="mt-1 text-lg font-semibold">
-              R$ {(selectedCustomer && selectedCustomer.groups.length > 0 ? calculateDiscountedTotal() : calculateTotal()).toFixed(2)}
+              {formatCurrency((selectedCustomer && selectedCustomer.groups.length > 0 ? calculateDiscountedTotal() : calculateTotal()))}
             </div>
           </div>
           <div>
@@ -53,7 +54,7 @@ export function CashPaymentDialog({ showCashModal, setShowCashModal, selectedCus
           <div>
             <Label>Troco</Label>
             <div className="mt-1 text-lg font-semibold">
-              R$ {Math.max(0, cashChange).toFixed(2)}
+              {formatCurrency(Math.max(0, cashChange))}
             </div>
           </div>
           <div className="flex justify-end gap-2">

@@ -35,6 +35,7 @@ import {
   ResponsiveContainer,
   ComposedChart,
 } from "recharts";
+import { CHART_COLORS, axisProps, compactMoney, gridProps, tooltipProps } from "@/components/charts/chartTheme";
 
 interface PayableByMonth {
   monthStart: Date;
@@ -417,21 +418,22 @@ const AccountsPayableReceivable = () => {
                     .map(({ monthStart, ...rest }) => rest);
                 })()}
               >
-                <CartesianGrid strokeDasharray="3 3" />
+                <CartesianGrid {...gridProps} />
                 <XAxis 
                   dataKey="month" 
                   angle={-45}
                   textAnchor="end"
                   height={80}
-                  fontSize={12}
+                  {...axisProps}
                 />
-                <YAxis />
+                <YAxis {...axisProps} width={72} tickFormatter={compactMoney} />
                 <Tooltip
+                  {...tooltipProps}
                   formatter={(value: number) => formatCurrencyBR(value)}
                 />
                 <Legend />
-                <Bar dataKey="pagar" fill="#ef4444" name="A Pagar" />
-                <Bar dataKey="receber" fill="#22c55e" name="A Receber" />
+                <Bar dataKey="pagar" fill={CHART_COLORS[1]} radius={[4, 4, 0, 0]} maxBarSize={40} name="A pagar" />
+                <Bar dataKey="receber" fill={CHART_COLORS[0]} radius={[4, 4, 0, 0]} maxBarSize={40} name="A receber" />
               </ComposedChart>
             </ResponsiveContainer>
           </CardContent>

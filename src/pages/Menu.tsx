@@ -37,7 +37,7 @@ const Menu = () => {
   
   // Menu customization state
   const [menuCustomization, setMenuCustomization] = useState({
-    primaryColor: "#3b82f6",
+    primaryColor: "#0e5d45",
     secondaryColor: "#8b5cf6",
     backgroundColor: "#ffffff",
     backgroundColorTransparent: false,
@@ -127,13 +127,7 @@ const Menu = () => {
           setHasBusinessHours((hoursData && hoursData.length > 0) || false);
           
           // Generate menu URL
-          // Use production domain burgueria.shop when available, otherwise use current origin
-          const isProduction = window.location.hostname.includes('burgueria.shop') || 
-                               window.location.hostname.includes('vercel.app') ||
-                               window.location.hostname.includes('netlify.app');
-          const baseUrl = isProduction 
-            ? 'https://burgueria.shop' 
-            : window.location.origin;
+          const baseUrl = window.location.origin;
           const estabData = establishmentData as any;
           if (estabData.slug) {
             setMenuUrl(`${baseUrl}/menu-public/${estabData.slug}`);
@@ -309,7 +303,7 @@ const Menu = () => {
     return (
       <AppShell className="flex min-h-[70vh] items-center justify-center">
           <div className="text-center">
-            <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary"></div>
+            <div className="animate-spin rounded-full mx-auto h-10 w-10 border-b-2 border-primary"></div>
             <p className="mt-4 text-muted-foreground">Carregando...</p>
           </div>
       </AppShell>
@@ -433,7 +427,7 @@ const Menu = () => {
                   </div>
                   <div className="flex justify-start">
                     <Button 
-                      onClick={() => navigate("/dashboard")} 
+                      onClick={() => navigate("/finance/dashboard")} 
                       variant="outline"
                     >
                       <ArrowLeft className="h-4 w-4 mr-2" />
@@ -615,7 +609,7 @@ const Menu = () => {
 
                       <div className="flex justify-start gap-2">
                         <Button 
-                          onClick={() => navigate("/dashboard")} 
+                          onClick={() => navigate("/finance/dashboard")} 
                           variant="outline"
                         >
                           <ArrowLeft className="h-4 w-4 mr-2" />
@@ -716,7 +710,7 @@ const Menu = () => {
                     value={menuCustomization.primaryColor}
                     onChange={(e) => setMenuCustomization({ ...menuCustomization, primaryColor: e.target.value })}
                     className="flex-1"
-                    placeholder="#3b82f6"
+                    placeholder="#0e5d45"
                   />
                 </div>
               </div>

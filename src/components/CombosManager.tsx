@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -510,7 +511,7 @@ export default function CombosManager({ establishmentId }: CombosManagerProps) {
                           >
                             <span>{product.name}</span>
                             <span className="text-sm text-muted-foreground">
-                              R$ {product.price.toFixed(2)}
+                              {formatCurrency(product.price)}
                             </span>
                           </div>
                         ))}
@@ -538,7 +539,7 @@ export default function CombosManager({ establishmentId }: CombosManagerProps) {
                         <div className="flex-1">
                           <p className="font-medium">{product.name}</p>
                           <p className="text-xs text-muted-foreground">
-                            R$ {product.price.toFixed(2)} cada
+                            {formatCurrency(product.price)} cada
                           </p>
                         </div>
                         <Input
@@ -651,12 +652,12 @@ export default function CombosManager({ establishmentId }: CombosManagerProps) {
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-xs text-muted-foreground">Preço do Combo</p>
-                      <p className="text-lg font-bold">R$ {combo.price.toFixed(2)}</p>
+                      <p className="text-lg font-bold">{formatCurrency(combo.price)}</p>
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-xs text-muted-foreground">Individual</p>
                       <p className="text-sm line-through text-muted-foreground">
-                        R$ {calculateComboTotal(combo.combo_items).toFixed(2)}
+                        {formatCurrency(calculateComboTotal(combo.combo_items))}
                       </p>
                       <p className="text-xs text-success font-medium">
                         -{(
@@ -682,7 +683,7 @@ export default function CombosManager({ establishmentId }: CombosManagerProps) {
                             {item.quantity}x {item.products.name}
                           </span>
                           <span className="text-muted-foreground shrink-0">
-                            R$ {(item.products.price * item.quantity).toFixed(2)}
+                            {formatCurrency((item.products.price * item.quantity))}
                           </span>
                         </div>
                       ))}

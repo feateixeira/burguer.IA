@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -553,7 +554,7 @@ export default function Promotions() {
                                   >
                                     <span>{product.name}</span>
                                     <span className="text-sm text-muted-foreground">
-                                      R$ {product.price?.toFixed(2) || "0.00"}
+                                      {formatCurrency(product.price)}
                                     </span>
                                   </div>
                                 ))}
@@ -587,7 +588,7 @@ export default function Promotions() {
                               <div className="flex-1 min-w-0">
                                 <p className="font-medium truncate">{product.name}</p>
                                 <p className="text-xs text-muted-foreground">
-                                  Preço original: R$ {product.price?.toFixed(2) || "0.00"}
+                                  Preço original: {formatCurrency(product.price)}
                                 </p>
                               </div>
                               <div className="flex items-center gap-2 flex-shrink-0">

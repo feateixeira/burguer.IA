@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -53,7 +54,7 @@ export function SauceSelectionDialog({ showSauceDialog, setShowSauceDialog, sele
               <p className="text-xs text-muted-foreground">
                 Grátis: {freeSauceCountFor(selectedProduct)} |
                 Pagos: {Math.max(0, selectedSauces.length - freeSauceCountFor(selectedProduct))} |
-                Valor extra: R$ {selectedProduct ? calculateSaucePrice(selectedProduct, selectedSauces).toFixed(2) : '0.00'}
+                Valor extra: {formatCurrency(selectedProduct ? calculateSaucePrice(selectedProduct, selectedSauces) : 0)}
               </p>
             </div>
           )}

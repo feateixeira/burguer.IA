@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -81,7 +82,7 @@ function CategoryManager({ categories, onRefresh, establishmentId }) {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="ml-3">Gerenciar Categorias</Button>
+        <Button variant="outline" size="sm" className="">Gerenciar Categorias</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
@@ -339,7 +340,7 @@ const Products = () => {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary"></div>
+          <div className="animate-spin rounded-full mx-auto h-10 w-10 border-b-2 border-primary"></div>
           <p className="mt-4 text-muted-foreground">Carregando produtos...</p>
         </div>
       </div>
@@ -358,11 +359,11 @@ const Products = () => {
             </TabsList>
 
             <TabsContent value="products" className="space-y-4">
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap gap-3 justify-between items-center">
                 <p className="text-muted-foreground">
                   Gerencie os produtos do seu estabelecimento
                 </p>
-                <div className="flex items-center">
+                <div className="flex flex-wrap items-center gap-2">
                   <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                     <DialogTrigger asChild>
                       <Button onClick={openCreateDialog}>
@@ -554,7 +555,7 @@ const Products = () => {
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="text-xs text-muted-foreground">Preço</p>
-                            <p className="text-lg font-bold">R$ {product.price.toFixed(2)}</p>
+                            <p className="text-lg font-bold">{formatCurrency(product.price)}</p>
                           </div>
                           <div className="flex gap-1 shrink-0">
                             <Button
@@ -566,9 +567,9 @@ const Products = () => {
                               <Edit className="h-3 w-3" />
                             </Button>
                             <Button
-                              variant="destructive"
+                              variant="ghost"
                               size="sm"
-                              className="h-7 w-7 p-0"
+                              className="h-7 w-7 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                               onClick={() => handleDelete(product)}
                             >
                               <Trash2 className="h-3 w-3" />

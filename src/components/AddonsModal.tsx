@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/utils/currency";
 import { useState, useEffect } from "react";
 import {
   Dialog,
@@ -41,8 +42,8 @@ export const AddonsModal = ({
   categoryId,
   establishmentId,
   productName,
-  primaryColor = "#3b82f6",
-  secondaryColor = "#8b5cf6",
+  primaryColor = "#0e5d45",
+  secondaryColor = "#0c2219",
   variant = "fancy",
 }: AddonsModalProps) => {
   const [addons, setAddons] = useState<Addon[]>([]);
@@ -285,7 +286,7 @@ export const AddonsModal = ({
                                   className="text-lg font-bold"
                                   style={{ color: primaryColor }}
                                 >
-                                  R$ {addon.price.toFixed(2)}
+                                  {formatCurrency(addon.price)}
                                 </span>
                               </div>
                             </div>
@@ -328,7 +329,7 @@ export const AddonsModal = ({
                                 </Button>
                                 <span className="text-xs text-muted-foreground ml-auto">
                                   Total: <span className="font-semibold" style={{ color: primaryColor }}>
-                                    R$ {(addon.price * quantity).toFixed(2)}
+                                    {formatCurrency((addon.price * quantity))}
                                   </span>
                                 </span>
                               </div>
@@ -356,7 +357,7 @@ export const AddonsModal = ({
                             )}
                           </div>
                           <div className="text-right">
-                            <div className="font-semibold">R$ {addon.price.toFixed(2)}</div>
+                            <div className="font-semibold">{formatCurrency(addon.price)}</div>
                             {isSelected && (
                               <div className="flex items-center gap-2 mt-2">
                                 <Button
@@ -406,7 +407,7 @@ export const AddonsModal = ({
                 <div className="flex justify-between items-center">
                   <span className="font-semibold">Total de Adicionais:</span>
                   <span className={isFancy ? "text-2xl font-bold" : "text-lg font-bold"}>
-                    R$ {totalAddonsPrice.toFixed(2)}
+                    {formatCurrency(totalAddonsPrice)}
                   </span>
                 </div>
                 {isFancy && (
@@ -440,7 +441,7 @@ export const AddonsModal = ({
                     {isFancy ? "Adicionar ao Pedido" : "Confirmar"}
                     {isFancy && (
                       <span className="ml-2 opacity-90">
-                        (+R$ {totalAddonsPrice.toFixed(2)})
+                        (+{formatCurrency(totalAddonsPrice)})
                       </span>
                     )}
                   </>

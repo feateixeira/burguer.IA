@@ -1,12 +1,12 @@
 /** Cor e texto do status do pedido. */
 export function getStatusColor(status: string) {
   switch (status) {
-    case "pending": return "bg-yellow-500";
-    case "preparing": return "bg-blue-500";
-    case "ready": return "bg-green-500";
-    case "completed": return "bg-green-600";
-    case "cancelled": return "bg-red-500";
-    default: return "bg-gray-500";
+    case "pending": return "border-transparent bg-warning/10 text-warning";
+    case "preparing": return "border-transparent bg-info/10 text-info";
+    case "ready": return "border-transparent bg-success text-success-foreground";
+    case "completed": return "border-transparent bg-success/10 text-success";
+    case "cancelled": return "border-transparent bg-destructive/10 text-destructive";
+    default: return "border-transparent bg-muted text-muted-foreground";
   }
 }
 

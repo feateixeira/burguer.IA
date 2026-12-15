@@ -11,7 +11,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { revalidateHelpers } from "@/utils/revalidateCache";
-import { Edit, Trash2, Users, UserPlus, Crown } from "lucide-react";
+import { Edit, Trash2, Users, UserPlus, Crown, Phone } from "lucide-react";
 
 interface Customer {
   id: string;
@@ -356,7 +356,7 @@ const Customers = () => {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary"></div>
+          <div className="animate-spin rounded-full mx-auto h-10 w-10 border-b-2 border-primary"></div>
           <p className="mt-4 text-muted-foreground">Carregando clientes...</p>
         </div>
       </div>
@@ -558,7 +558,7 @@ const Customers = () => {
                   <div className="space-y-2">
                     {customer.phone && (
                       <p className="text-sm text-muted-foreground">
-                        📞 {customer.phone}
+                        <Phone className="mr-1 inline h-3.5 w-3.5" aria-hidden />{customer.phone}
                       </p>
                     )}
                     
@@ -569,9 +569,9 @@ const Customers = () => {
                     )}
                     
                      <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                       <span>📊 {customer.order_count || 0} pedidos</span>
+                       <span>{customer.order_count || 0} pedidos</span>
                        {customer.last_order_date && (
-                         <span>🕒 Último: {new Date(customer.last_order_date).toLocaleDateString('pt-BR')}</span>
+                         <span>Último: {new Date(customer.last_order_date).toLocaleDateString('pt-BR')}</span>
                        )}
                      </div>
                      

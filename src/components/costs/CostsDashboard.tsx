@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { BarList } from "@/components/charts/BarList";
+import { CHART_COLORS, axisProps, compactMoney, gridProps, tooltipProps } from "@/components/charts/chartTheme";
+import { formatCurrency } from "@/utils/currency";
 import { Button } from "@/components/ui/button";
 import { Download, TrendingUp, TrendingDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -76,8 +79,7 @@ export const CostsDashboard = ({ fixedCosts, ingredients, establishmentId }: Cos
   const fixedCostsPieData = fixedCosts.map(cost => ({
     name: cost.name,
     value: cost.recurrence === 'monthly' ? cost.amount : 
-           cost.recurrence === 'yearly' ? cost.amount / 12 : 0,
-    fill: `hsl(${Math.random() * 360}, 70%, 50%)`
+           cost.recurrence === 'yearly' ? cost.amount / 12 : 0
   })).filter(item => item.value > 0);
 
   // Prepare data for bar chart (Product profitability)
@@ -101,8 +103,6 @@ export const CostsDashboard = ({ fixedCosts, ingredients, establishmentId }: Cos
   // Most profitable and least profitable products
   const mostProfitable = productProfitabilityData[0];
   const leastProfitable = productProfitabilityData[productProfitabilityData.length - 1];
-
-  const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D'];
 
   const exportReport = () => {
     const reportData = {
@@ -132,69 +132,11 @@ export const CostsDashboard = ({ fixedCosts, ingredients, establishmentId }: Cos
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold">Dashboard Financeiro</h2>
+        <h2 className="text-2xl font-bold">Resumo dos custos</h2>
         <Button onClick={exportReport} variant="outline">
           <Download className="h-4 w-4 mr-2" />
           Exportar Relatório
         </Button>
-      </div>
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Custos Fixos Mensais</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">R$ {monthlyFixedCosts.toFixed(2)}</div>
-            <p className="text-xs text-muted-foreground">
-              {fixedCosts.length} itens
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Investimento em Ingredientes</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">R$ {totalIngredientsInvestment.toFixed(2)}</div>
-            <p className="text-xs text-muted-foreground">
-              {ingredients.length} ingredientes
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Produtos com Custos</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {products.filter(p => p.variable_cost > 0).length}/{products.length}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Produtos configurados
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Custo Médio por Produto</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              R$ {products.length > 0 
-                ? (products.reduce((sum, p) => sum + p.variable_cost, 0) / products.length).toFixed(2)
-                : '0.00'
-              }
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Custo variável médio
-            </p>
-          </CardContent>
-        </Card>
       </div>
 
       {/* Charts Row */}
@@ -206,25 +148,7 @@ export const CostsDashboard = ({ fixedCosts, ingredients, establishmentId }: Cos
           </CardHeader>
           <CardContent>
             {fixedCostsPieData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={300}>
-                <PieChart>
-                  <Pie
-                    data={fixedCostsPieData}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                    outerRadius={80}
-                    fill="#8884d8"
-                    dataKey="value"
-                  >
-                    {fixedCostsPieData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value: number) => `R$ ${value.toFixed(2)}`} />
-                </PieChart>
-              </ResponsiveContainer>
+              <BarList items={fixedCostsPieData} format={formatCurrency} />
             ) : (
               <div className="flex items-center justify-center h-[300px] text-muted-foreground">
                 Nenhum custo fixo cadastrado
@@ -242,26 +166,26 @@ export const CostsDashboard = ({ fixedCosts, ingredients, establishmentId }: Cos
             {productProfitabilityData.length > 0 ? (
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={productProfitabilityData.slice(0, 8)}>
-                  <CartesianGrid strokeDasharray="3 3" />
+                  <CartesianGrid {...gridProps} />
                   <XAxis 
                     dataKey="name" 
-                    fontSize={12}
+                    {...axisProps}
                     angle={-45}
                     textAnchor="end"
                     height={80}
                   />
-                  <YAxis />
-                  <Tooltip 
+                  <YAxis {...axisProps} width={64} tickFormatter={compactMoney} />
+                  <Tooltip
+                    {...tooltipProps}
                     formatter={(value: number, name: string) => {
                       if (name === 'profitMargin') return [`${value.toFixed(1)}%`, 'Margem de Lucro'];
-                      return [`R$ ${value.toFixed(2)}`, name === 'currentPrice' ? 'Preço Atual' : 
-                              name === 'variableCost' ? 'Custo Variável' : 'Preço Sugerido'];
+                      return [formatCurrency(value), name];
                     }}
                   />
                   <Legend />
-                  <Bar dataKey="currentPrice" fill="#8884d8" name="Preço Atual" />
-                  <Bar dataKey="variableCost" fill="#82ca9d" name="Custo Variável" />
-                  <Bar dataKey="suggestedPrice" fill="#ffc658" name="Preço Sugerido" />
+                  <Bar dataKey="currentPrice" fill={CHART_COLORS[0]} radius={[4, 4, 0, 0]} name="Preço atual" />
+                  <Bar dataKey="variableCost" fill={CHART_COLORS[1]} radius={[4, 4, 0, 0]} name="Custo variável" />
+                  <Bar dataKey="suggestedPrice" fill={CHART_COLORS[2]} radius={[4, 4, 0, 0]} name="Preço sugerido" />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
@@ -289,15 +213,15 @@ export const CostsDashboard = ({ fixedCosts, ingredients, establishmentId }: Cos
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between">
                     <span>Preço atual:</span>
-                    <span>R$ {mostProfitable.currentPrice.toFixed(2)}</span>
+                    <span>{formatCurrency(mostProfitable.currentPrice)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Custo variável:</span>
-                    <span>R$ {mostProfitable.variableCost.toFixed(2)}</span>
+                    <span>{formatCurrency(mostProfitable.variableCost)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Lucro por unidade:</span>
-                    <span className="text-success font-medium">R$ {mostProfitable.profit.toFixed(2)}</span>
+                    <span className="text-success font-medium">{formatCurrency(mostProfitable.profit)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Margem de lucro:</span>
@@ -321,16 +245,16 @@ export const CostsDashboard = ({ fixedCosts, ingredients, establishmentId }: Cos
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between">
                     <span>Preço atual:</span>
-                    <span>R$ {leastProfitable.currentPrice.toFixed(2)}</span>
+                    <span>{formatCurrency(leastProfitable.currentPrice)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Custo variável:</span>
-                    <span>R$ {leastProfitable.variableCost.toFixed(2)}</span>
+                    <span>{formatCurrency(leastProfitable.variableCost)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Lucro por unidade:</span>
                     <span className={`font-medium ${leastProfitable.profit >= 0 ? 'text-success' : 'text-destructive'}`}>
-                      R$ {leastProfitable.profit.toFixed(2)}
+                      {formatCurrency(leastProfitable.profit)}
                     </span>
                   </div>
                   <div className="flex justify-between">

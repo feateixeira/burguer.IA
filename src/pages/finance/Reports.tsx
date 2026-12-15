@@ -443,14 +443,14 @@ const Reports = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Relatórios de vendas</h2>
           <p className="text-sm text-muted-foreground">
             Vendas por mês - Todos os produtos cadastrados
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <label htmlFor="month-select" className="text-sm font-medium">
               Mês:

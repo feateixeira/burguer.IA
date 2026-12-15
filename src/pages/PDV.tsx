@@ -1,11 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import {
-  ShoppingCart,
-} from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { printReceipt, ReceiptData } from "@/utils/receiptPrinter";
@@ -45,7 +40,8 @@ import { PaymentOptions } from "@/features/pdv/PaymentOptions";
 import { CartItems } from "@/features/pdv/CartItems";
 import { CartTotals } from "@/features/pdv/CartTotals";
 import { AppShell } from "@/components/layout/AppShell";
-import { PageHeader } from "@/components/layout/PageHeader";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatCurrency } from "@/utils/currency";
 
 const PDV = () => {
   const navigate = useNavigate();
@@ -93,7 +89,6 @@ const PDV = () => {
   const [paymentMethod2, setPaymentMethod2] = useState("");
   const [paymentAmount1, setPaymentAmount1] = useState("");
   const [paymentAmount2, setPaymentAmount2] = useState("");
-  const [combosOpen, setCombosOpen] = useState(false);
   const [showPixModal, setShowPixModal] = useState(false);
   const [pendingOrderId, setPendingOrderId] = useState<string>("");
   const [pendingOrderAmount, setPendingOrderAmount] = useState<number>(0);
@@ -185,6 +180,19 @@ const PDV = () => {
   const productsRef = useRef(products);
   const categoriesRef = useRef(categories);
   const cartRef = useRef(cart);
+  const cartSectionRef = useRef<HTMLElement>(null);
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  // No celular, o atalho "Ver carrinho" some quando o carrinho já está na tela
+  const [cartOnScreen, setCartOnScreen] = useState(false);
+  useEffect(() => {
+    const section = cartSectionRef.current;
+    if (!section) return;
+    const observer = new IntersectionObserver(([entry]) => setCartOnScreen(entry.isIntersecting), {
+      rootMargin: "0px 0px -120px 0px",
+    });
+    observer.observe(section);
+    return () => observer.disconnect();
+  });
 
   // Atualizar refs quando valores mudam
   useEffect(() => {
@@ -2382,33 +2390,34 @@ const PDV = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary"></div>
-          <p className="mt-4 text-muted-foreground">Carregando produtos...</p>
+      <AppShell>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]" aria-busy="true" aria-label="Carregando produtos">
+          <div className="space-y-4">
+            <Skeleton className="h-12 rounded-xl" />
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
+              {Array.from({ length: 12 }, (_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
+            </div>
+          </div>
+          <Skeleton className="hidden h-96 rounded-2xl lg:block" />
         </div>
-      </div>
+      </AppShell>
     );
   }
 
   return (
     <AppShell>
-          <PageHeader
-            title="PDV"
-            description="Ponto de venda: balcão, telefone e entrega"
-            icon={ShoppingCart}
-            actions={editingOrderId && editingOrderNumber ? (
-              <Badge variant="outline" className="border-info text-info">Editando pedido #{editingOrderNumber}</Badge>
-            ) : undefined}
-          />
+          {editingOrderId && editingOrderNumber && (
+            <p className="mb-4 rounded-xl bg-info/10 px-4 py-3 text-sm font-medium text-info">
+              Editando o pedido #{editingOrderNumber}
+            </p>
+          )}
+          <h1 className="sr-only">PDV</h1>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid gap-6 pb-20 lg:grid-cols-[minmax(0,1fr)_22rem] lg:pb-0 xl:grid-cols-[minmax(0,1fr)_24rem]">
             {/* Products Section */}
             <ProductGrid
               searchTerm={searchTerm}
               setSearchTerm={setSearchTerm}
-              combosOpen={combosOpen}
-              setCombosOpen={setCombosOpen}
               combos={combos}
               handleProductClick={handleProductClick}
               addComboToCart={addComboToCart}
@@ -2416,17 +2425,25 @@ const PDV = () => {
               getAppliedPromotionForProduct={getAppliedPromotionForProduct}
             />
 
-            {/* Cart Section */}
-            <div>
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <ShoppingCart className="mr-2 h-5 w-5" />
-                    Carrinho ({cart.reduce((sum, item) => sum + item.quantity, 0)})
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {/* Customer Search - Unified */}
+            {/* Carrinho: fica fixo ao lado, com o total sempre visível */}
+            <section
+              ref={cartSectionRef}
+              aria-label="Carrinho"
+              className="flex scroll-mt-16 flex-col rounded-2xl border bg-card shadow-card lg:sticky lg:top-8 lg:max-h-[calc(100vh-4rem)] lg:self-start"
+            >
+              <div className="flex items-center justify-between px-5 pt-5">
+                <h2 className="text-lg font-semibold tracking-tight">Carrinho</h2>
+                {cartCount > 0 && (
+                  <span className="text-sm text-muted-foreground">{cartCount} {cartCount === 1 ? "item" : "itens"}</span>
+                )}
+              </div>
+              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 [scrollbar-width:thin]">
+                  <CartItems
+                    cart={cart}
+                    updateQuantity={updateQuantity}
+                    removeFromCart={removeFromCart}
+                  />
+
                   <CustomerPicker
                     customerPhone={customerPhone}
                     setCustomerPhone={setCustomerPhone}
@@ -2441,7 +2458,6 @@ const PDV = () => {
                     selectCustomer={selectCustomer}
                   />
 
-                  {/* Delivery Toggle */}
                   <DeliveryOptions
                     includeDelivery={includeDelivery}
                     setIncludeDelivery={setIncludeDelivery}
@@ -2456,7 +2472,20 @@ const PDV = () => {
                     loadDeliveryBoys={loadDeliveryBoys}
                   />
 
-                  {/* Payment Method - apenas quando não está usando pagamento dividido */}
+                  <div className="space-y-2">
+                    <Label htmlFor="general-instructions">Observações do pedido</Label>
+                    <Textarea
+                      id="general-instructions"
+                      placeholder="Ex.: enviar em sacos separados"
+                      value={generalInstructions}
+                      onChange={(e) => setGeneralInstructions(e.target.value)}
+                      rows={2}
+                      className="min-h-0 resize-none"
+                    />
+                  </div>
+              </div>
+              {cartCount > 0 && (
+                <div className="space-y-4 border-t p-5">
                   <PaymentOptions
                     selectedCustomer={selectedCustomer}
                     paymentMethod={paymentMethod}
@@ -2473,27 +2502,6 @@ const PDV = () => {
                     calculateTotal={calculateTotal}
                   />
 
-                  {/* General Instructions */}
-                  <div className="space-y-2">
-                    <Label htmlFor="general-instructions" className="text-sm font-medium">Instruções do Pedido</Label>
-                    <Textarea
-                      id="general-instructions"
-                      placeholder="Ex: Enviar em sacos separados, não colocar talheres, etc..."
-                      value={generalInstructions}
-                      onChange={(e) => setGeneralInstructions(e.target.value)}
-                      rows={3}
-                      className="resize-none"
-                    />
-                  </div>
-
-                  {/* Cart Items */}
-                  <CartItems
-                    cart={cart}
-                    updateQuantity={updateQuantity}
-                    removeFromCart={removeFromCart}
-                  />
-
-                  {/* Total */}
                   <CartTotals
                     cart={cart}
                     deliveryFee={deliveryFee}
@@ -2511,11 +2519,22 @@ const PDV = () => {
                     calculateTotal={calculateTotal}
                     handleCheckout={handleCheckout}
                   />
-                </CardContent>
-              </Card>
-            </div>
+                </div>
+              )}
+            </section>
           </div>
 
+          {/* No celular o carrinho fica abaixo dos produtos: este atalho leva até ele */}
+          {cartCount > 0 && !cartOnScreen && (
+            <button
+              type="button"
+              onClick={() => cartSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className="fixed inset-x-4 bottom-4 z-20 flex h-14 items-center justify-between rounded-xl bg-highlight px-5 font-semibold text-highlight-foreground shadow-raised lg:hidden"
+            >
+              <span>Ver carrinho ({cartCount})</span>
+              <span className="font-display text-lg">{formatCurrency(calculateTotal())}</span>
+            </button>
+          )}
 
       {/* Drink Selection Dialog */}
       <DrinkSelectionDialog

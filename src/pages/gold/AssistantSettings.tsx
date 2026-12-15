@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { usePlanAccess } from "@/hooks/usePlanAccess";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 
 const AssistantSettings = () => {
   const navigate = useNavigate();
+  const { loading: planLoading, hasAIAccess } = usePlanAccess();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [tenantId, setTenantId] = useState<string | null>(null);
@@ -24,10 +26,10 @@ const AssistantSettings = () => {
   });
 
   useEffect(() => {
-    checkGoldAccess();
-  }, []);
+    if (!planLoading) checkAccess();
+  }, [planLoading]);
 
-  const checkGoldAccess = async () => {
+  const checkAccess = async () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
@@ -37,7 +39,7 @@ const AssistantSettings = () => {
 
       const { data: profile, error } = await supabase
         .from("profiles")
-        .select("establishment_id, plan_type")
+        .select("establishment_id")
         .eq("user_id", session.user.id)
         .single();
 
@@ -47,8 +49,9 @@ const AssistantSettings = () => {
         return;
       }
 
-      if (profile.plan_type !== 'gold') {
-        toast.error("Esta funcionalidade é exclusiva para o Plano Standard");
+      // Mesma regra da tela do Assistente
+      if (!hasAIAccess) {
+        toast.error("Esta funcionalidade requer Plano Gold ou Premium");
         navigate("/finance/dashboard");
         return;
       }

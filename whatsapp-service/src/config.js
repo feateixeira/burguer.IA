@@ -5,8 +5,8 @@ import { join } from "node:path";
 export const DEFAULT_PORT = 3210;
 
 const DEFAULT_ORIGINS = [
-  "https://burgueria.shop",
-  "https://www.burgueria.shop",
+  "https://www.burgerbot.site",
+  "https://burgerbot.site",
   "http://localhost:8080",
 ];
 

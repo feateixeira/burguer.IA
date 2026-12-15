@@ -20,7 +20,7 @@ const silent = { info() {}, warn() {}, error() {} };
 let server, port;
 
 before(async () => {
-  server = createServer({ port: 0, token: TOKEN, allowedOrigins: ["https://burgueria.shop"] }, fakeWa, silent);
+  server = createServer({ port: 0, token: TOKEN, allowedOrigins: ["https://www.burgerbot.site"] }, fakeWa, silent);
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   port = server.address().port;
 });
@@ -64,15 +64,15 @@ test("Host diferente de localhost (DNS rebinding) → 403", async () => {
 
 test("preflight do sistema libera CORS e rede privada", async () => {
   const r = await call("OPTIONS", "/send", {
-    headers: { origin: "https://burgueria.shop", "access-control-request-method": "POST", "access-control-request-private-network": "true" },
+    headers: { origin: "https://www.burgerbot.site", "access-control-request-method": "POST", "access-control-request-private-network": "true" },
   });
   assert.equal(r.status, 204);
-  assert.equal(r.headers["access-control-allow-origin"], "https://burgueria.shop");
+  assert.equal(r.headers["access-control-allow-origin"], "https://www.burgerbot.site");
   assert.equal(r.headers["access-control-allow-private-network"], "true");
 });
 
 test("envia com chave e origem certas", async () => {
-  const r = await call("POST", "/send", { headers: { ...auth, origin: "https://burgueria.shop" }, body: { phone: "61999990000", text: "Saiu!" } });
+  const r = await call("POST", "/send", { headers: { ...auth, origin: "https://www.burgerbot.site" }, body: { phone: "61999990000", text: "Saiu!" } });
   assert.equal(r.status, 200);
   assert.equal(r.body.ok, true);
   assert.deepEqual(sent.at(-1), { phone: "61999990000", text: "Saiu!" });
@@ -96,7 +96,7 @@ test("página local mostra a chave, mas não para outro site", async () => {
   const local = await call("GET", "/");
   assert.equal(local.status, 200);
   assert.ok(local.body.includes(TOKEN));
-  const cross = await call("GET", "/", { headers: { origin: "https://burgueria.shop" } });
+  const cross = await call("GET", "/", { headers: { origin: "https://www.burgerbot.site" } });
   assert.notEqual(cross.status, 200);
 });
 

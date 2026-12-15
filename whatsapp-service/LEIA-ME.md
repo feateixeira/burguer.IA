@@ -39,7 +39,7 @@ e reabre se fechar. A bolinha ao lado de **WhatsApp** no menu mostra o status:
 {
   "port": 3210,
   "token": "gerado na instalação",
-  "allowedOrigins": ["https://burgueria.shop", "https://www.burgueria.shop", "http://localhost:8080"],
+  "allowedOrigins": ["https://www.burgerbot.site", "https://burgerbot.site", "http://localhost:8080"],
   "browserPath": "C:/Program Files/Google/Chrome/Application/chrome.exe"
 }
 ```

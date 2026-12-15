@@ -6,6 +6,65 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
+// O servidor roda em UTC. Para achar o começo do dia e do mês da loja, o relógio é atrasado
+// para o horário de Brasília (UTC-3, sem horário de verão) e o resultado volta para UTC.
+const BRAZIL_OFFSET_MS = 3 * 60 * 60 * 1000;
+const toBrazil = (date: Date) => new Date(date.getTime() - BRAZIL_OFFSET_MS);
+const fromBrazil = (date: Date) => new Date(date.getTime() + BRAZIL_OFFSET_MS);
+
+const PAGE_SIZE = 1000;
+
+/** Busca todas as páginas: o Supabase devolve no máximo 1000 linhas por consulta. */
+async function fetchAll(buildQuery: () => any): Promise<{ data: any[]; error: any }> {
+  const data: any[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data: page, error } = await buildQuery()
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) return { data, error };
+    data.push(...(page || []));
+    if (!page || page.length < PAGE_SIZE) return { data, error: null };
+  }
+}
+
+const positive = (value: unknown) => (Number(value) > 0 ? Number(value) : null);
+const round = (value: number) => Math.round(value * 100) / 100;
+
+/** Metas da loja e o quanto já foi alcançado no mês. As contas vêm prontas para a IA não precisar calcular. */
+function buildGoals(
+  monthlyGoal: number | null,
+  ticketGoal: number | null,
+  month: { revenue: number; orders: number },
+  todayBrazil: Date,
+) {
+  const day = todayBrazil.getDate();
+  const daysInMonth = new Date(todayBrazil.getFullYear(), todayBrazil.getMonth() + 1, 0).getDate();
+  const daysLeft = daysInMonth - day + 1;
+  const ticket = month.orders > 0 ? month.revenue / month.orders : 0;
+  const remaining = monthlyGoal ? Math.max(0, monthlyGoal - month.revenue) : 0;
+
+  return {
+    monthly_revenue: monthlyGoal && {
+      goal: monthlyGoal,
+      current: round(month.revenue),
+      percent_reached: round((month.revenue / monthlyGoal) * 100),
+      reached: month.revenue >= monthlyGoal,
+      remaining: round(remaining),
+      days_left_including_today: daysLeft,
+      needed_per_day: round(remaining / daysLeft),
+      average_per_day_so_far: round(month.revenue / day),
+      projected_month_end: round((month.revenue / day) * daysInMonth),
+    },
+    ticket_avg: ticketGoal && {
+      goal: ticketGoal,
+      current_month: round(ticket),
+      reached: ticket >= ticketGoal,
+      missing_per_order: round(Math.max(0, ticketGoal - ticket)),
+    },
+  };
+}
+
 Deno.serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -110,7 +169,7 @@ Deno.serve(async (req) => {
     // Buscar establishment para verificar nome
     const { data: establishment } = await supabase
       .from('establishments')
-      .select('id, name')
+      .select('id, name, monthly_goal')
       .eq('id', tenantId)
       .single();
 
@@ -151,8 +210,9 @@ Deno.serve(async (req) => {
     }
 
     // Parse date from message to determine which period to query
+    // As datas saem no relógio de Brasília; quem chama converte para UTC com fromBrazil
     const parseDateFromMessage = (msg: string): { start: Date; end: Date; period: string } => {
-      const now = new Date();
+      const now = toBrazil(new Date());
       const msgLower = msg.toLowerCase();
       
       // Month names in Portuguese
@@ -280,9 +340,6 @@ Deno.serve(async (req) => {
 
       // Check for specific date patterns FIRST (DD/MM or DD/MM/YYYY)
       // This should be checked BEFORE "ontem" to prioritize specific dates
-      // IMPORTANTE: Dashboard usa timezone local (Brasil UTC-3), então devemos fazer o mesmo
-      // Dashboard cria: new Date(`${customRange.start}T00:00:00`) que interpreta como local time
-      // Na Edge Function (UTC), precisamos ajustar para o timezone do Brasil (UTC-3)
       const datePattern = /(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/;
       const dateMatch = msg.match(datePattern);
       if (dateMatch) {
@@ -290,20 +347,9 @@ Deno.serve(async (req) => {
         const month = parseInt(dateMatch[2]) - 1;
         const year = dateMatch[3] ? parseInt(dateMatch[3]) : now.getFullYear();
         
-        // Criar datas no formato do Dashboard (YYYY-MM-DDTHH:mm:ss)
-        // IMPORTANTE: Dashboard interpreta como local time (Brasil UTC-3)
-        // Na Edge Function, precisamos criar em UTC mas ajustar para o timezone do Brasil
-        // Brasil UTC-3: quando é 00:00:00 no Brasil, é 03:00:00 UTC
-        // Então: 14/11/2025 00:00:00 (Brasil) = 14/11/2025 03:00:00 UTC
-        // E: 14/11/2025 23:59:59 (Brasil) = 15/11/2025 02:59:59 UTC
-        
-        // Criar data no timezone do Brasil (UTC-3)
-        // Usar formato ISO com timezone explícito
-        const startStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}T00:00:00-03:00`;
-        const endStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}T23:59:59-03:00`;
-        const start = new Date(startStr);
-        const end = new Date(endStr);
-        
+        const start = new Date(year, month, day, 0, 0, 0, 0);
+        const end = new Date(year, month, day, 23, 59, 59, 999);
+
         return { start, end, period: `${day}/${month + 1}/${year}` };
       }
 
@@ -344,7 +390,9 @@ Deno.serve(async (req) => {
       return { start, end, period: 'últimos 30 dias' };
     };
 
-    const { start: queryStart, end: queryEnd, period: initialQueryPeriod } = parseDateFromMessage(message);
+    const { start: periodStart, end: periodEnd, period: initialQueryPeriod } = parseDateFromMessage(message);
+    const queryStart = fromBrazil(periodStart);
+    const queryEnd = fromBrazil(periodEnd);
     let queryPeriod = initialQueryPeriod;
     
     // Log para debug (remover em produção se necessário)
@@ -352,102 +400,13 @@ Deno.serve(async (req) => {
     
     // Get current date ranges for general data
     const now = new Date();
-    const todayStart = new Date(now);
-    todayStart.setHours(0, 0, 0, 0);
-    const todayEnd = new Date(now);
-    todayEnd.setHours(23, 59, 59, 999);
+    const nowBrazil = toBrazil(now);
+    const [brYear, brMonth, brDay] = [nowBrazil.getFullYear(), nowBrazil.getMonth(), nowBrazil.getDate()];
+    const todayStart = fromBrazil(new Date(brYear, brMonth, brDay));
+    const todayEnd = fromBrazil(new Date(brYear, brMonth, brDay, 23, 59, 59, 999));
+    const weekAgo = fromBrazil(new Date(brYear, brMonth, brDay - 7));
+    const monthStart = fromBrazil(new Date(brYear, brMonth, 1));
 
-    const weekAgo = new Date(now);
-    weekAgo.setDate(weekAgo.getDate() - 7);
-    weekAgo.setHours(0, 0, 0, 0);
-
-    const monthStart = new Date(now);
-    monthStart.setDate(1);
-    monthStart.setHours(0, 0, 0, 0);
-
-    // Fetch sales data for the queried period - EXACT same logic as Dashboard
-    // Dashboard: gets all orders in range, then calculates revenue with Number()
-    
-    // Now query for the specific period
-    // IMPORTANTE: Aplicar o mesmo filtro do Dashboard
-    let queriedOrders: any[] = [];
-    let queriedOrdersError: any = null;
-    
-    // IMPORTANTE: Para TODOS os estabelecimentos (Premium/Platinum), buscar todos os pedidos no período
-    // O filtro especial só se aplica ao Na Brasa
-    let periodOrdersQuery = supabase
-      .from('orders')
-      .select('id, total_amount, created_at, status, source_domain, channel, origin, accepted_and_printed_at')
-      .eq('establishment_id', tenantId)
-      .gte('created_at', queryStart.toISOString())
-      .lte('created_at', queryEnd.toISOString());
-    
-    
-    // FILTRO ESPECIAL: Apenas para Na Brasa
-    // Para outros estabelecimentos, TODOS os pedidos são contados (sem filtro)
-    // Para Na Brasa: pedidos do site só contam se accepted_and_printed_at não for null
-    // OU pedidos que não são do site (sem source_domain/channel online)
-    if (isNaBrasa) {
-      // Usar a mesma sintaxe exata do Dashboard
-      periodOrdersQuery = periodOrdersQuery.or(`accepted_and_printed_at.not.is.null,source_domain.is.null,channel.neq.online,origin.neq.site`);
-    }
-    
-    const { data: periodOrders, error: periodError } = await periodOrdersQuery.order('created_at', { ascending: false });
-
-    if (periodError) {
-      console.error('Error fetching queried orders:', periodError);
-      queriedOrdersError = periodError;
-    } else {
-      queriedOrders = periodOrders || [];
-    }
-
-    // If no orders found and no year was specified, try current year
-    if (queriedOrders.length === 0 && !message.match(/\b(20\d{2})\b/)) {
-      const currentYear = new Date().getFullYear();
-      const monthMatch = message.toLowerCase().match(/(janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)/);
-      if (monthMatch) {
-        const months: { [key: string]: number } = {
-          'janeiro': 0, 'fevereiro': 1, 'março': 2, 'marco': 2,
-          'abril': 3, 'maio': 4, 'junho': 5,
-          'julho': 6, 'agosto': 7, 'setembro': 8,
-          'outubro': 9, 'novembro': 10, 'dezembro': 11
-        };
-        const monthIndex = months[monthMatch[1]];
-        const altStart = new Date(currentYear, monthIndex, 1, 0, 0, 0, 0);
-        const altEnd = new Date(currentYear, monthIndex + 1, 0, 23, 59, 59, 999);
-        
-        let altOrdersQuery = supabase
-          .from('orders')
-          .select('id, total_amount, created_at, status, source_domain, channel, origin, accepted_and_printed_at')
-          .eq('establishment_id', tenantId)
-          .gte('created_at', altStart.toISOString())
-          .lte('created_at', altEnd.toISOString());
-        
-        // Aplicar mesmo filtro para Na Brasa
-        if (isNaBrasa) {
-          altOrdersQuery = altOrdersQuery.or(`accepted_and_printed_at.not.is.null,source_domain.is.null,channel.neq.online,origin.neq.site`);
-        }
-        
-        const { data: altOrders } = await altOrdersQuery.order('created_at', { ascending: false });
-        
-        if (altOrders && altOrders.length > 0) {
-          queriedOrders = altOrders;
-          // Update queryPeriod to reflect the actual year used
-          queryPeriod = `mês de ${monthMatch[1]} de ${currentYear}`;
-        }
-      }
-    }
-
-
-    // IMPORTANTE: Dashboard calcula revenue com TODOS os pedidos, não apenas completed
-    // Isso se aplica a TODOS os estabelecimentos (Premium/Platinum)
-    // Line 463 do Dashboard: const totalRevenue = ordersArray.reduce((sum: number, order: any) => sum + (Number(order.total_amount) || 0), 0);
-    // Então devemos fazer o mesmo aqui para garantir consistência
-    const queriedRevenue = queriedOrders.reduce((sum: number, o: any) => sum + (Number(o.total_amount) || 0), 0);
-    const queriedOrdersCount = queriedOrders.length;
-    const queriedTicketAvg = queriedOrdersCount > 0 ? queriedRevenue / queriedOrdersCount : 0;
-
-    // Also fetch general data for context (today, week, month)
     // IMPORTANTE: Para TODOS os estabelecimentos, buscar todos os pedidos
     // O filtro especial só se aplica ao Na Brasa
     const buildOrdersQuery = (start: Date, end: Date) => {
@@ -467,11 +426,71 @@ Deno.serve(async (req) => {
       return query;
     };
 
-    const [todayOrders, weekOrders, monthOrders] = await Promise.all([
-      buildOrdersQuery(todayStart, todayEnd),
-      buildOrdersQuery(weekAgo, now),
-      buildOrdersQuery(monthStart, now)
+    // Fetch sales data for the queried period - EXACT same logic as Dashboard
+    // Dashboard: gets all orders in range, then calculates revenue with Number()
+    
+    // Now query for the specific period
+    // IMPORTANTE: Aplicar o mesmo filtro do Dashboard
+    let queriedOrders: any[] = [];
+    let queriedOrdersError: any = null;
+    
+    const { data: periodOrders, error: periodError } = await fetchAll(() => buildOrdersQuery(queryStart, queryEnd));
+
+    if (periodError) {
+      console.error('Error fetching queried orders:', periodError);
+      queriedOrdersError = periodError;
+    } else {
+      queriedOrders = periodOrders || [];
+    }
+
+    // If no orders found and no year was specified, try current year
+    if (queriedOrders.length === 0 && !message.match(/\b(20\d{2})\b/)) {
+      const currentYear = brYear;
+      const monthMatch = message.toLowerCase().match(/(janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)/);
+      if (monthMatch) {
+        const months: { [key: string]: number } = {
+          'janeiro': 0, 'fevereiro': 1, 'março': 2, 'marco': 2,
+          'abril': 3, 'maio': 4, 'junho': 5,
+          'julho': 6, 'agosto': 7, 'setembro': 8,
+          'outubro': 9, 'novembro': 10, 'dezembro': 11
+        };
+        const monthIndex = months[monthMatch[1]];
+        const altStart = fromBrazil(new Date(currentYear, monthIndex, 1));
+        const altEnd = fromBrazil(new Date(currentYear, monthIndex + 1, 0, 23, 59, 59, 999));
+        
+        const { data: altOrders } = await fetchAll(() => buildOrdersQuery(altStart, altEnd));
+        
+        if (altOrders && altOrders.length > 0) {
+          queriedOrders = altOrders;
+          // Update queryPeriod to reflect the actual year used
+          queryPeriod = `mês de ${monthMatch[1]} de ${currentYear}`;
+        }
+      }
+    }
+
+
+    // IMPORTANTE: Dashboard calcula revenue com TODOS os pedidos, não apenas completed
+    // Isso se aplica a TODOS os estabelecimentos (Premium/Platinum)
+    // Line 463 do Dashboard: const totalRevenue = ordersArray.reduce((sum: number, order: any) => sum + (Number(order.total_amount) || 0), 0);
+    // Então devemos fazer o mesmo aqui para garantir consistência
+    const queriedRevenue = queriedOrders.reduce((sum: number, o: any) => sum + (Number(o.total_amount) || 0), 0);
+    const queriedOrdersCount = queriedOrders.length;
+    const queriedTicketAvg = queriedOrdersCount > 0 ? queriedRevenue / queriedOrdersCount : 0;
+
+    // Also fetch general data for context (today, week, month)
+    const [todayOrders, weekOrders, monthOrders, assistantSettings] = await Promise.all([
+      fetchAll(() => buildOrdersQuery(todayStart, todayEnd)),
+      fetchAll(() => buildOrdersQuery(weekAgo, now)),
+      fetchAll(() => buildOrdersQuery(monthStart, now)),
+      supabase
+        .from('assistant_settings')
+        .select('monthly_goal, target_ticket_avg')
+        .eq('tenant_id', tenantId)
+        .maybeSingle()
     ]);
+    if (assistantSettings.error) {
+      console.error('Erro ao buscar metas do assistente:', assistantSettings.error);
+    }
 
     // IMPORTANTE: Dashboard calcula revenue com TODOS os pedidos, não apenas completed
     // Linha 463 do Dashboard: const totalRevenue = ordersArray.reduce((sum: number, order: any) => sum + (Number(order.total_amount) || 0), 0);
@@ -485,6 +504,14 @@ Deno.serve(async (req) => {
     const weekRevenue = weekOrdersArray.reduce((sum: number, o: any) => sum + (Number(o.total_amount) || 0), 0);
     const monthRevenue = monthOrdersArray.reduce((sum: number, o: any) => sum + (Number(o.total_amount) || 0), 0);
     
+    // Meta do Assistente; sem ela, vale a meta mensal das Configurações da loja (a do Dashboard)
+    const goals = monthOrders.error ? null : buildGoals(
+      positive(assistantSettings.data?.monthly_goal) ?? positive(establishment?.monthly_goal),
+      positive(assistantSettings.data?.target_ticket_avg),
+      { revenue: monthRevenue, orders: monthOrdersArray.length },
+      nowBrazil,
+    );
+
     // Para análise de produtos, usar apenas completed
     const todaySales = todayOrdersArray.filter(o => o.status === 'completed');
     const weekSales = weekOrdersArray.filter(o => o.status === 'completed');
@@ -495,7 +522,8 @@ Deno.serve(async (req) => {
     // Get top products for the queried period - use the same queriedOrders we already fetched
     // Filter completed for product analysis (products need completed orders)
     const completedOrdersForProducts = queriedOrders.filter(o => o.status === 'completed');
-    const orderIds = completedOrdersForProducts.map(o => o.id);
+    // Limite mantido: a lista vai na URL da consulta de itens
+    const orderIds = completedOrdersForProducts.slice(0, PAGE_SIZE).map(o => o.id);
     
     // Get order items for these orders
     let recentOrderItems: any[] = [];
@@ -744,8 +772,7 @@ Deno.serve(async (req) => {
     }
 
     weekSales.forEach(order => {
-      const orderDate = new Date(order.created_at);
-      const day = orderDate.getDay();
+      const day = toBrazil(new Date(order.created_at)).getDay();
       const current = daySales.get(day) || { orders: 0, revenue: 0 };
       daySales.set(day, {
         orders: current.orders + 1,
@@ -857,6 +884,7 @@ Deno.serve(async (req) => {
             orders: monthSales.length
           }
         },
+        goals,
         products: {
           top_selling: topProducts.map(p => ({
             name: p.name,
@@ -914,6 +942,13 @@ REGRAS CRÍTICAS:
 - Se "margins" estiver vazio mas houver dados em "sales_summary", significa que há vendas mas sem detalhamento de produtos. Nesse caso, use os dados agregados de vendas.
 - NUNCA diga que não há dados suficientes se houver qualquer informação no JSON (mesmo que sejam apenas totais de vendas).
 - Se houver produtos em "margins", use-os para responder sobre produtos mais lucrativos, mesmo que "most_profitable" esteja vazio.
+- "goals" traz as metas do dono, sempre do MÊS ATUAL: "monthly_revenue" (faturamento) e "ticket_avg" (ticket médio por pedido).
+  * Use as metas quando a pergunta for sobre vendas, desempenho, metas, ticket médio, promoções ou como vender mais: diga quanto já foi alcançado, quanto falta e uma ação prática para chegar lá.
+  * Os números de "goals" já vêm calculados. Use-os como estão, sem refazer contas. "projected_month_end" é só uma estimativa pelo ritmo atual.
+  * NUNCA compare a meta mensal com o faturamento de outro período (hoje, semana, outro mês).
+  * Se uma meta for null, o dono não a definiu: não invente valor. Só comente se ele perguntar sobre ela, e diga que pode definir em Assistente IA > Configurações.
+  * Em perguntas sem relação com as metas, não fale delas.
+- Escreva valores em reais no formato brasileiro (ex: R$ 1.234,56).
 - Sempre dê respostas consultivas e práticas baseadas nos dados disponíveis.
 - Quando sugerir promoções, mantenha margem mínima de 30%.
 - Sempre responda em português do Brasil.

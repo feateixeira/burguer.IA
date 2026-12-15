@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { getPaymentMethodLabel, isPaymentMethodToConfirm } from "@/utils/paymentMethod";
 import { formatCurrencyBR } from "./receiptText";
 import { getStatusColor, getStatusText } from "./orderStatus";
+import { OrderNotesView } from "./OrderNotesView";
 import type { Order } from "./types";
 
 interface Props {
@@ -102,11 +103,7 @@ export function OrderSummary({ order, fromNaBrasaSite, isFromOnlineMenu, isFromT
         </p>
       )}
 
-      {order.notes && (
-        <p className="max-h-48 overflow-y-auto whitespace-pre-line break-words rounded-lg bg-secondary/70 px-3 py-2 text-sm leading-relaxed">
-          {order.notes}
-        </p>
-      )}
+      <OrderNotesView notes={order.notes} />
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { printReceipt } from "@/utils/receiptPrinter";
 import { printReceiptNaBrasa } from "@/utils/receiptPrinterNaBrasa";
 import { isReceiptDrinkItemName, sanitizeReceiptNotesForItem, stripRedundantOpcaoFromNotes } from "@/utils/receiptItemNotes";
 import { resolveOrderItemDisplayName } from "@/utils/orderItemDisplay";
+import type { ReceiptItem } from "@/utils/receiptHtml";
+import { changeToReturn, parseOrderNotes } from "./orderNotes";
 import {
   extractDeliveryAddressForReceipt,
   receiptCustomerNameOnly,
@@ -18,10 +20,24 @@ export interface ReceiptEstablishment {
   phone?: string | null;
 }
 
+const ORDER_ITEMS_SELECT = "*, products (name, categories(name))";
+
+async function fetchOrderItems(orderId: string): Promise<Order["order_items"]> {
+  const { data } = await supabase.from("order_items").select(ORDER_ITEMS_SELECT).eq("order_id", orderId);
+  return (data || []) as Order["order_items"];
+}
+
+/** Item gravado pelo site: nome e observações já vêm prontos, uma informação por linha. */
+function isSiteItem(item: { customizations?: unknown }): boolean {
+  return !!(item.customizations as { site_item_name?: string } | null | undefined)?.site_item_name?.trim();
+}
+
 /** Monta o cupom do pedido e manda imprimir (cupom do site Na Brasa tem layout próprio). */
 export async function printOrderReceipt(order: Order, establishment: ReceiptEstablishment | null) {
-  let items: Array<{ name: string; quantity: number; unitPrice: number; totalPrice: number; notes?: string }> = [];
-  
+  let items: ReceiptItem[] = [];
+  // null só em pedido antigo, com a mensagem do WhatsApp inteira em notes (tratada por texto abaixo).
+  const orderNotes = parseOrderNotes(order.notes);
+
   const extractTrioInfo = (notesText: string): string | null => {
     if (!notesText) return null;
     const trioRegex = /Trio\s*:\s*([^\n\[\]]+?)(?:\n|$|\[|Subtotal|Total|Forma|Cliente|Endereço)/i;
@@ -54,8 +70,8 @@ export async function printOrderReceipt(order: Order, establishment: ReceiptEsta
     return null;
   };
   
-  // PRIORIDADE 1: Itens do notes usando colchetes [ ]
-  if (order.notes) {
+  // PRIORIDADE 1: Itens do notes usando colchetes [ ] (pedidos antigos)
+  if (order.notes && !orderNotes) {
     const parsed: Array<{ name: string; quantity: number; unitPrice: number; totalPrice: number; notes?: string }> = [];
     const parsePrice = (raw: string) => {
       const s = raw.trim();
@@ -328,16 +344,11 @@ export async function printOrderReceipt(order: Order, establishment: ReceiptEsta
   // Pedidos atualizados via .select() sem join costumam vir sem order_items — buscar para o cupom
   let orderItemsForPrint = order.order_items;
   if ((!orderItemsForPrint || orderItemsForPrint.length === 0) && order.id) {
-    const { data: fetchedItems } = await supabase
-      .from("order_items")
-      .select(`
-        *,
-        products (name, categories(name))
-      `)
-      .eq("order_id", order.id);
-
-    if (fetchedItems && fetchedItems.length > 0) {
-      orderItemsForPrint = fetchedItems as Order["order_items"];
+    orderItemsForPrint = await fetchOrderItems(order.id);
+    // O aviso do pedido pode chegar um instante antes dos itens: espera e busca de novo.
+    if (!orderItemsForPrint?.length) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      orderItemsForPrint = await fetchOrderItems(order.id);
     }
   }
 
@@ -345,8 +356,18 @@ export async function printOrderReceipt(order: Order, establishment: ReceiptEsta
   if (items.length === 0 && orderItemsForPrint && orderItemsForPrint.length > 0) {
     const trioInfo = extractTrioInfo(order.notes || '');
     
-    items = (orderItemsForPrint || []).flatMap(item => {
+    items = (orderItemsForPrint || []).flatMap((item): ReceiptItem[] => {
       const itemName = resolveOrderItemDisplayName(item);
+      if (orderNotes && isSiteItem(item)) {
+        return [{
+          name: itemName,
+          quantity: item.quantity,
+          unitPrice: item.unit_price,
+          totalPrice: item.total_price,
+          notes: item.notes || undefined,
+          exactNotes: true,
+        }];
+      }
       const itemNameLower = itemName.toLowerCase();
       
       const isAccompaniment = itemNameLower.includes('batata') || 
@@ -458,7 +479,8 @@ export async function printOrderReceipt(order: Order, establishment: ReceiptEsta
     items = [{ name: 'Pedido Online', quantity: 1, unitPrice: order.total_amount, totalPrice: order.total_amount, notes: order.notes }];
   }
 
-  if (items.length > 0 && items.some(item => !item.notes) && orderItemsForPrint) {
+  // Só pedidos antigos: casa pelo nome, então não serve para itens repetidos com observações diferentes.
+  if (!orderNotes && items.some(item => !item.notes) && orderItemsForPrint) {
     const itemsMap = new Map(items.map(item => [item.name.toLowerCase(), item]));
     orderItemsForPrint.forEach(orderItem => {
       const itemName = resolveOrderItemDisplayName(orderItem).toLowerCase();
@@ -478,6 +500,7 @@ export async function printOrderReceipt(order: Order, establishment: ReceiptEsta
   }
   
   items = items.map(item => {
+    if (item.exactNotes) return item;
     if (item.notes) {
       let cleanedNotes = item.notes.trim();
       const itemNameLower = item.name.toLowerCase();
@@ -529,10 +552,9 @@ export async function printOrderReceipt(order: Order, establishment: ReceiptEsta
     return;
   }
 
-  const customerAddressForReceipt = extractDeliveryAddressForReceipt(
-    order.order_type,
-    order.notes
-  );
+  const customerAddressForReceipt = orderNotes
+    ? [orderNotes.address, orderNotes.complement].filter(Boolean).join(", ") || undefined
+    : extractDeliveryAddressForReceipt(order.order_type, order.notes);
 
   // Nome no cupom: só o nome (endereço vai em bloco separado; evita duplicar site Na Brasa + cardápio)
   let customerDisplay = receiptCustomerNameOnly(order.customer_name, customerAddressForReceipt);
@@ -544,8 +566,10 @@ export async function printOrderReceipt(order: Order, establishment: ReceiptEsta
     customerDisplay = `${customerDisplay} - Comer aqui`.trim();
   }
   
-  // Tratamento das instruções gerais (Mantendo a limpeza de texto original)
-  if (order.notes) {
+  // Observação geral: sai como o cliente escreveu. A limpeza por texto é só dos pedidos antigos.
+  if (orderNotes) {
+    generalInstructions = orderNotes.instructions;
+  } else if (order.notes) {
     const text = order.notes.replace(/\*/g, '');
     
     let textWithoutTrio = text;
@@ -667,13 +691,6 @@ export async function printOrderReceipt(order: Order, establishment: ReceiptEsta
     }
   }
 
-  // Mapear order_type para o tipo que aparece no cupom
-  // TAKEOUT e DINE_IN devem aparecer como "pickup" (Retirar) no cupom
-  let receiptOrderType = order.order_type || "delivery";
-  if (receiptOrderType === 'takeout' || receiptOrderType === 'dine_in') {
-    receiptOrderType = 'RETIRADA';
-  }
-
   const receiptData = {
     orderNumber: order.order_number,
     customerName: customerDisplay,
@@ -691,8 +708,10 @@ export async function printOrderReceipt(order: Order, establishment: ReceiptEsta
     paymentMethod2: order.payment_method_2,
     paymentAmount1: order.payment_amount_1,
     paymentAmount2: order.payment_amount_2,
-    orderType: receiptOrderType,
+    orderType: order.order_type || "delivery",
     generalInstructions: generalInstructions,
+    changeFor: orderNotes?.changeFor,
+    changeToReturn: changeToReturn(orderNotes?.changeFor, order.total_amount),
     createdAt: order.created_at
   };
 

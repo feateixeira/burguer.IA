@@ -1,4 +1,4 @@
-import { sanitizeReceiptNotesForItem } from "@/utils/receiptItemNotes";
+import { escapeHtmlReceipt, itemNotesHtml, receiptOrderTypeLabel, type ReceiptItem } from "@/utils/receiptHtml";
 import { getPaymentMethodLabel } from "@/utils/paymentMethod";
 
 export interface ReceiptData {
@@ -6,7 +6,7 @@ export interface ReceiptData {
   customerName?: string;
   customerPhone?: string;
   customerAddress?: string;
-  items: Array<{ name: string; quantity: number; unitPrice: number; totalPrice: number; notes?: string }>;
+  items: ReceiptItem[];
   subtotal: number;
   discountAmount: number;
   deliveryFee: number;
@@ -23,6 +23,8 @@ export interface ReceiptData {
   cashGiven?: number;
   cashChange?: number;
   generalInstructions?: string;
+  changeFor?: string; // "Troco para" pedido pelo cliente
+  changeToReturn?: number; // troco a separar
   createdAt?: string;
   pixQrCode?: string; // Data URL do QR code PIX (base64)
   pixKey?: string; // Chave PIX para exibição
@@ -32,7 +34,7 @@ export interface ReceiptData {
 export interface NonFiscalReceiptData {
   orderNumber: string;
   orderId: string;
-  items: Array<{ name: string; quantity: number; unitPrice: number; totalPrice: number; notes?: string }>;
+  items: ReceiptItem[];
   subtotal: number;
   discountAmount: number;
   deliveryFee: number;
@@ -71,178 +73,6 @@ function receiptOrderLabel(orderNumber: string): string {
   return n.startsWith("#") ? n : `#${n}`;
 }
 
-function escapeHtmlReceipt(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-/** Quebra endereço em linhas curtas (vírgulas), legível para motoboy */
-function addressToReceiptLines(address: string, maxChunk = 34): string[] {
-  const cleaned = address.replace(/\s+/g, " ").trim();
-  if (!cleaned) return [];
-  const parts = cleaned.split(/\s*,\s*/).map((p) => p.trim()).filter(Boolean);
-  if (parts.length <= 1) {
-    if (cleaned.length <= maxChunk) return [cleaned];
-    const out: string[] = [];
-    let cur = "";
-    for (const w of cleaned.split(/\s+/)) {
-      const next = cur ? `${cur} ${w}` : w;
-      if (next.length > maxChunk && cur) {
-        out.push(cur);
-        cur = w;
-      } else {
-        cur = next;
-      }
-    }
-    if (cur) out.push(cur);
-    return out;
-  }
-  return parts;
-}
-
-/** Junta quebra de linha comum em preços: "(R$\n8.00)" → "(R$ 8.00)" */
-function joinBrokenPriceFragments(s: string): string {
-  return s
-    .replace(/\(\s*R\$\s*\r?\n\s*([\d.,]+)\s*\)/gi, "(R$ $1)")
-    .replace(/\(\s*R\$\s*\r?\n/gi, "(R$ ");
-}
-
-function normalizeAddonDedupKey(s: string): string {
-  return s
-    .replace(/\u00a0/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-}
-
-/** Envolve (R$ x,xx) em span para não quebrar no meio na impressão */
-function nowrapPriceSegments(text: string): string {
-  return text.replace(/\(\s*R\$\s*[\d.,]+\s*\)/gi, (m) => {
-    const compact = m.replace(/\s+/g, "\u00a0");
-    return `<span style="white-space:nowrap">${compact}</span>`;
-  });
-}
-
-/**
- * Separa observações (molho, trio, etc.) de adicionais, sem duplicar texto.
- * Ordem desejada na impressão: infos primeiro (molho em cima), depois bloco Adicionais com linhas +.
- */
-function normalizeItemNotes(
-  notes?: string,
-  itemName?: string
-): { addonLines: string[]; infoLines: string[] } {
-  const addonLines: string[] = [];
-  const infoLines: string[] = [];
-  const sanitized = sanitizeReceiptNotesForItem(itemName || "", notes);
-  if (!sanitized?.trim()) return { addonLines, infoLines };
-
-  const raw = joinBrokenPriceFragments(sanitized.replace(/\|/g, "\n"));
-  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-
-  const pushUniqueAddon = (text: string) => {
-    const parts = text.split(/,\s+/).map((p) => p.trim()).filter(Boolean);
-    for (const part of parts) {
-      let t = part.replace(/^[-+]\s*/, "").trim();
-      if (!t) continue;
-      
-      const qtyMatch = /^(\d+x)\s+(.*)/i.exec(t);
-      if (qtyMatch) {
-        t = `(${qtyMatch[1]}) ${qtyMatch[2]}`;
-      }
-
-      const key = normalizeAddonDedupKey(t);
-      if (!addonLines.some((a) => normalizeAddonDedupKey(a) === key)) {
-        addonLines.push(t);
-      }
-    }
-  };
-
-  let collectingAddons = false;
-
-  for (const originalLine of lines) {
-    let line = originalLine.replace(/^Obs:\s*/i, "").trim();
-    if (!line) continue;
-
-    if (/^Adicionais:\s*/i.test(line)) {
-      collectingAddons = true;
-      const rest = line.replace(/^Adicionais:\s*/i, "").trim();
-      if (rest) pushUniqueAddon(rest);
-      continue;
-    }
-
-    if (collectingAddons) {
-      if (/^[-+]?\s*\d+\s*x/i.test(line) || /^\(\d+x\)/i.test(line) || /^[-+]\s/.test(line)) {
-        pushUniqueAddon(line);
-        continue;
-      }
-      if (/^(Molho:|Molho especial:|Trio:|Bebida:|Opção:|Observação:)/i.test(line)) {
-        collectingAddons = false;
-      } else if (addonLines.length > 0) {
-        addonLines[addonLines.length - 1] = `${addonLines[addonLines.length - 1]} ${line}`
-          .replace(/\s+/g, " ")
-          .trim();
-        continue;
-      } else {
-        collectingAddons = false;
-      }
-    }
-
-    if (/^[-+]?\s*\d+\s*x/i.test(line) || /^\(\d+x\)/i.test(line)) {
-      pushUniqueAddon(line);
-      continue;
-    }
-    // Ex.: "+ Blend carne 130g (R$ 8,00)" sem padrão Nx
-    if (/^[-+]\s/.test(line)) {
-      pushUniqueAddon(line);
-      continue;
-    }
-
-    line = line.replace(/^(Molhos?)\s*:/i, "Molho:");
-    line = line.replace(/^Molho especial\s*:/i, "Molho especial:");
-    if (/^(Molho:|Molho especial:|Trio:|Bebida:|Opção:|Observação:)/i.test(line)) {
-      infoLines.push(line);
-    } else if (!/^Adicionais:/i.test(line)) {
-      infoLines.push(line);
-    }
-  }
-
-  const addonKeys = new Set(addonLines.map(normalizeAddonDedupKey));
-  const filteredInfo = infoLines.filter((l) => {
-    if (addonKeys.has(normalizeAddonDedupKey(l))) return false;
-    const withoutMolho = l.replace(/^Molho:\s*/i, "").trim();
-    if (addonKeys.has(normalizeAddonDedupKey(withoutMolho))) return false;
-    return true;
-  });
-
-  const uniqueInfo = [...new Set(filteredInfo.map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean))];
-  const molhoFirst = [
-    ...uniqueInfo.filter((l) => /^Molho especial:/i.test(l)),
-    ...uniqueInfo.filter((l) => /^Molho:/i.test(l) && !/^Molho especial:/i.test(l)),
-    ...uniqueInfo.filter((l) => !/^Molho/i.test(l)),
-  ];
-
-  return { addonLines, infoLines: molhoFirst };
-}
-
-function renderItemNotesBlock(addonLines: string[], infoLines: string[]): string {
-  const infoHtml = infoLines
-    .map((line) => `<div class="item-note item-note--info">&gt; ${nowrapPriceSegments(line)}</div>`)
-    .join("");
-  const addonsHtml =
-    addonLines.length > 0
-      ? `<div class="item-note item-note--addons-label">Adicionais:</div>${addonLines
-          .map(
-            (line) =>
-              `<div class="item-note item-note--addon">${nowrapPriceSegments(line)}</div>`
-          )
-          .join("")}`
-      : "";
-  return `${infoHtml}${addonsHtml}`;
-}
-
 export const printReceipt = async (r: ReceiptData) => {
   const printersConfig = localStorage.getItem("printer_configs");
   let fontSize = 18;
@@ -267,10 +97,10 @@ export const printReceipt = async (r: ReceiptData) => {
   const dateRef = r.createdAt ? new Date(r.createdAt) : new Date();
   const datePart = dateRef.toLocaleDateString("pt-BR");
   const timePart = dateRef.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  const addrLines = r.customerAddress ? addressToReceiptLines(r.customerAddress) : [];
+  const address = r.customerAddress?.replace(/\s+/g, " ").trim() || "";
   const customerPhoneDisp = formatPhoneBRDisplay(r.customerPhone) || (r.customerPhone?.trim() ? r.customerPhone.trim() : "");
   const showClienteBlock =
-    !!(r.customerName?.trim() || addrLines.length > 0 || customerPhoneDisp);
+    !!(r.customerName?.trim() || address || customerPhoneDisp);
 
   const telLoja = formatPhoneBRDisplay(r.establishmentPhone) || r.establishmentPhone;
 
@@ -280,15 +110,13 @@ export const printReceipt = async (r: ReceiptData) => {
   const telLine = customerPhoneDisp
     ? `<div class="cust-row"><span class="cust-label">Tel: </span><span class="cust-val">${escapeHtmlReceipt(customerPhoneDisp)}</span></div>`
     : "";
-  const addrBlock = addrLines.length
-    ? `<div class="cust-block"><span class="cust-label">Endereço: </span><span class="cust-val-stack">${addrLines.map((l) => escapeHtmlReceipt(l)).join(" ")}</span></div>`
+  const addrBlock = address
+    ? `<div class="cust-block"><span class="cust-label">Endereço: </span><span class="cust-val-stack">${escapeHtmlReceipt(address)}</span></div>`
     : "";
 
   const giRaw = r.generalInstructions?.trim() || "";
   const obsPedidoHtml =
-    giRaw.length > 0 &&
-    !giRaw.match(/^(Telefone|Tel|Fone|Phone)[:\s]*$/i) &&
-    giRaw.replace(/\s/g, "").length > 0
+    giRaw.length > 0
       ? `<div class="line-dash"></div>
         <div class="obs-pedido-wrap">
           <span class="cust-label">Obs Pedido: </span>
@@ -297,7 +125,6 @@ export const printReceipt = async (r: ReceiptData) => {
       : "";
 
   const itemsHtml = r.items.map((it, i) => {
-    const { addonLines, infoLines } = normalizeItemNotes(it.notes, it.name);
     const itemName = escapeHtmlReceipt((it.name || "").toUpperCase());
     const qtyLabel = String(Math.min(999, Math.max(0, it.quantity))).padStart(2, "0");
 
@@ -308,7 +135,7 @@ export const printReceipt = async (r: ReceiptData) => {
           <span class="item-name">${itemName}</span>
           <span class="item-price-num">${formatItemValue(it.totalPrice)}</span>
         </div>
-        ${renderItemNotesBlock(addonLines, infoLines)}
+        ${itemNotesHtml(it)}
       </div>
       ${i < r.items.length - 1 ? `<div class="line-dash"></div>` : ""}
     `;
@@ -477,7 +304,7 @@ export const printReceipt = async (r: ReceiptData) => {
 
         <div class="line-solid"></div>
         <div class="info-row"><span class="label">PEDIDO:</span><span class="value">${receiptOrderLabel(r.orderNumber)}</span></div>
-        <div class="info-row"><span class="label">TIPO:</span><span class="value">${(r.orderType || "").toUpperCase()}</span></div>
+        <div class="info-row"><span class="label">TIPO:</span><span class="value">${escapeHtmlReceipt(receiptOrderTypeLabel(r.orderType))}</span></div>
         <div class="data-line">
           <span class="label">DATA:</span>
           <span class="data-date">${datePart}</span>
@@ -512,6 +339,8 @@ export const printReceipt = async (r: ReceiptData) => {
           : r.paymentMethod ? `<div class="totals-row"><span class="totals-label">Pagamento:</span><span class="totals-value">${formatPaymentMethod(r.paymentMethod)}</span></div>` : ""}
 
         ${r.paymentMethod?.toLowerCase() === "dinheiro" && typeof r.paymentAmount2 !== "number" ? `
+          ${r.changeFor ? `<div class="totals-row"><span class="totals-label">Troco para:</span><span class="totals-value">${escapeHtmlReceipt(r.changeFor)}</span></div>` : ""}
+          ${typeof r.changeToReturn === "number" ? `<div class="totals-row"><span class="totals-label">Levar de troco:</span><span class="totals-value">${formatCurrencyBR(r.changeToReturn)}</span></div>` : ""}
           ${typeof r.cashGiven === "number" ? `<div class="totals-row"><span class="totals-label">Recebido:</span><span class="totals-value">${formatCurrencyBR(r.cashGiven)}</span></div>` : ""}
           ${typeof r.cashChange === "number" ? `<div class="totals-row"><span class="totals-label">Troco:</span><span class="totals-value">${formatCurrencyBR(r.cashChange)}</span></div>` : ""}
         ` : ""}
@@ -686,7 +515,6 @@ export const printNonFiscalReceipt = async (r: NonFiscalReceiptData) => {
 
   // Mesmo padrão visual do printReceipt (molho primeiro, depois Adicionais: + linhas)
   const itemsHtml = r.items.map((item, index) => {
-    const { addonLines, infoLines } = normalizeItemNotes(item.notes, item.name);
     const qtyLabel = String(Math.min(999, Math.max(0, item.quantity))).padStart(2, "0");
     return `
       <div class="item-block">
@@ -695,7 +523,7 @@ export const printNonFiscalReceipt = async (r: NonFiscalReceiptData) => {
           <span class="item-name">${(item.name || "").toUpperCase()}</span>
           <span class="item-price-num">${formatItemValue(item.totalPrice)}</span>
         </div>
-        ${renderItemNotesBlock(addonLines, infoLines)}
+        ${itemNotesHtml(item)}
       </div>
       ${index < r.items.length - 1 ? `<div class="line-dash"></div>` : ""}
     `;

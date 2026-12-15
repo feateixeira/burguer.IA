@@ -6,6 +6,7 @@ import { getPaymentMethodLabel } from "@/utils/paymentMethod";
 import { resolveOrderItemDisplayName } from "@/utils/orderItemDisplay";
 import { formatCurrencyBR } from "./receiptText";
 import { getStatusText } from "./orderStatus";
+import { OrderNotesView } from "./OrderNotesView";
 import type { Order } from "./types";
 
 /** Conteúdo do diálogo "Ver detalhes" do pedido. */
@@ -85,8 +86,7 @@ export function OrderDetailsContent({ order, onPrintNonFiscal }: { order: Order;
                   )}
                   {item.notes && (
                     <div className="mt-1.5 text-sm text-muted-foreground pl-2 border-l-2 border-border">
-                      <span className="font-medium">Obs: </span>
-                      <span>{item.notes}</span>
+                      <span className="whitespace-pre-line break-words">{item.notes}</span>
                     </div>
                   )}
                 </div>
@@ -95,12 +95,7 @@ export function OrderDetailsContent({ order, onPrintNonFiscal }: { order: Order;
           </div>
         </div>
 
-        {order.notes && (
-          <div>
-            <strong>Observações:</strong>
-            <p className="text-sm text-muted-foreground mt-1">{order.notes}</p>
-          </div>
-        )}
+        <OrderNotesView notes={order.notes} />
 
         {order.rejection_reason && (
           <div className="p-3 bg-destructive/10 border border-destructive/30 rounded-lg">

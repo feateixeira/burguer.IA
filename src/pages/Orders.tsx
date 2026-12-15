@@ -749,7 +749,8 @@ const Orders = () => {
       quantity: item.quantity,
       unitPrice: item.unit_price,
       totalPrice: item.total_price,
-      notes: item.notes || undefined
+      notes: item.notes || undefined,
+      exactNotes: !!item.customizations?.site_item_name,
     })) || [];
 
     const nonFiscalData: NonFiscalReceiptData = {

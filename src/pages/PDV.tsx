@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { printReceipt, ReceiptData } from "@/utils/receiptPrinter";
 import { printReceiptNaBrasa } from "@/utils/receiptPrinterNaBrasa";
+import { joinInstructions, parseOrderNotes, splitInstructions, withoutAddress } from "@/features/orders/orderNotes";
 import { isNaBrasaName } from "@/lib/tenant";
 import { computeDiscountedPrice, isPromotionActiveNow } from "@/features/pdv/promotions";
 import type { Addon, AppliedPromotion, CartItem, CustomerWithGroups, Product } from "@/features/pdv/types";
@@ -99,6 +100,8 @@ const PDV = () => {
   const [cashChange, setCashChange] = useState<number>(0);
 
   const [generalInstructions, setGeneralInstructions] = useState<string>("");
+  /** Endereço, complemento e troco do pedido em edição: voltam iguais para o banco ao salvar. */
+  const editingNotesHeader = useRef("");
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [editingOrderNumber, setEditingOrderNumber] = useState<string | null>(null);
   const [orderLoaded, setOrderLoaded] = useState(false);
@@ -714,10 +717,9 @@ const PDV = () => {
       }
 
       // Preencher instruções gerais
-      if (order.notes && order.notes.includes("Instruções do Pedido:")) {
-        const instructions = order.notes.replace("Instruções do Pedido:", "").trim();
-        setGeneralInstructions(instructions);
-      }
+      const savedNotes = splitInstructions(order.notes);
+      setGeneralInstructions(savedNotes.instructions);
+      editingNotesHeader.current = savedNotes.header;
 
       // Popular carrinho com itens do pedido
       const cartItems: CartItem[] = [];
@@ -1510,9 +1512,10 @@ const PDV = () => {
       const isPix = paymentMethod === "pix";
 
       // Preparar notes com instruções gerais se houver
-      const orderNotes = generalInstructions.trim()
-        ? `Instruções do Pedido: ${generalInstructions.trim()}`
-        : null;
+      const savedHeader = editingOrderId ? editingNotesHeader.current : "";
+      const notesHeader = includeDelivery ? savedHeader : withoutAddress(savedHeader);
+      const orderNotes = joinInstructions(notesHeader, generalInstructions);
+      const headerInfo = parseOrderNotes(notesHeader);
 
       let order: any;
       let orderNumber: string;
@@ -1757,7 +1760,8 @@ const PDV = () => {
         orderNumber: orderNumber,
         customerName: customerName || "Cliente Balcão",
         customerPhone: customerPhone,
-        customerAddress: selectedCustomer?.address,
+        customerAddress:
+          [headerInfo?.address, headerInfo?.complement].filter(Boolean).join(", ") || selectedCustomer?.address,
         items: cart.map(item => {
           // Incluir adicionais nas notes
           let notes = item.notes || '';
@@ -1896,9 +1900,7 @@ const PDV = () => {
         (subtotal + finalDeliveryFee - finalTotal) : 0;
 
       // Preparar notes com instruções gerais se houver
-      const orderNotes = generalInstructions.trim()
-        ? `Instruções do Pedido: ${generalInstructions.trim()}`
-        : null;
+      const orderNotes = joinInstructions("", generalInstructions);
 
       // Gerar número de pedido sequencial
       const { data: newOrderNumber, error: orderNumberError } = await supabase.rpc(

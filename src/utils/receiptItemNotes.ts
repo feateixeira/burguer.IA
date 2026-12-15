@@ -128,15 +128,15 @@ function collectSauceFragments(text: string): string[] {
 
 function stripMolhoBlocks(text: string): string {
   return text
-    .replace(/\|?\s*Molhos?\s*:\s*[^|]*/gi, "")
-    .replace(/\|?\s*Molho especial\s*:\s*[^|]*/gi, "")
+    .replace(/\|?\s*Molhos?\s*:\s*[^|\n]*/gi, "")
+    .replace(/\|?\s*Molho especial\s*:\s*[^|\n]*/gi, "")
     .replace(/^-?\s*Molhos?\s*:\s*[^\n]*/gim, "")
     .replace(/^-?\s*Molho especial\s*:\s*[^\n]*/gim, "")
-    .replace(/\|?\s*Variante\s*:\s*[^|]*/gi, "")
+    .replace(/\|?\s*Variante\s*:\s*[^|\n]*/gi, "")
     .replace(/^-?\s*Variante\s*:\s*[^\n]*/gim, "")
     .replace(/\|\s*/g, "\n")
     .replace(/\n\s*\n+/g, "\n")
-    .replace(/\s+/g, " ")
+    .replace(/[ \t]+/g, " ")
     .trim();
 }
 

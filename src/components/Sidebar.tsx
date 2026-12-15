@@ -5,6 +5,7 @@ import {
   PanelLeftClose, PanelLeftOpen, Receipt, Settings, ShoppingBag, Smartphone, UserRoundCog, UtensilsCrossed, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { canAccess } from "@/lib/access";
 import { logout } from "@/lib/logout";
 import { isSystemAdmin } from "@/lib/tenant";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,35 +18,29 @@ import { setSidebarCollapsed, useSidebarCollapsed } from "@/components/layout/si
 interface NavChild {
   name: string;
   href: string;
-  roles?: TeamRole[];
 }
 
 interface NavItem {
   name: string;
   href: string;
   icon: ComponentType<{ className?: string }>;
-  roles: TeamRole[];
   children?: NavChild[];
   /** Marca extra no item (ex.: status do WhatsApp). */
   badge?: ReactNode;
 }
 
-const MANAGERS: TeamRole[] = ["master", "admin"];
-const COUNTER: TeamRole[] = ["master", "admin", "atendente"];
-
 const PLAN_LABEL: Record<string, string> = { gold: "Plano Standard", platinum: "Plano Gold", premium: "Plano Premium" };
 
 const SALES: NavItem[] = [
-  { name: "PDV", href: "/pdv", icon: Receipt, roles: COUNTER },
-  { name: "Pedidos", href: "/orders", icon: ShoppingBag, roles: [...COUNTER, "cozinha"] },
-  { name: "Vendas fiado", href: "/credit-sales", icon: CreditCard, roles: COUNTER },
+  { name: "PDV", href: "/pdv", icon: Receipt },
+  { name: "Pedidos", href: "/orders", icon: ShoppingBag },
+  { name: "Vendas fiado", href: "/credit-sales", icon: CreditCard },
 ];
 
 const REGISTERS: NavItem = {
   name: "Cadastros",
   href: "/cadastros",
   icon: FolderOpen,
-  roles: COUNTER,
   children: [
     { name: "Produtos", href: "/cadastros/products" },
     { name: "Clientes", href: "/cadastros/customers" },
@@ -58,28 +53,26 @@ const FINANCE: NavItem = {
   name: "Financeiro",
   href: "/finance",
   icon: Landmark,
-  roles: COUNTER,
   children: [
-    { name: "Dashboard", href: "/finance/dashboard", roles: MANAGERS },
+    { name: "Dashboard", href: "/finance/dashboard" },
     { name: "Caixa", href: "/finance/cash" },
-    { name: "Relatórios", href: "/finance/reports", roles: MANAGERS },
-    { name: "Contas", href: "/finance/accounts", roles: MANAGERS },
-    { name: "Custos", href: "/finance/costs", roles: MANAGERS },
-    { name: "Conferência de caixa", href: "/finance/cash-review", roles: MANAGERS },
+    { name: "Relatórios", href: "/finance/reports" },
+    { name: "Contas", href: "/finance/accounts" },
+    { name: "Custos", href: "/finance/costs" },
+    { name: "Conferência de caixa", href: "/finance/cash-review" },
   ],
 };
 
-const MENU_ONLINE: NavItem = { name: "Cardápio online", href: "/menu", icon: UtensilsCrossed, roles: MANAGERS };
-const ASSISTANT: NavItem = { name: "Assistente IA", href: "/gold/assistant", icon: Brain, roles: MANAGERS };
+const MENU_ONLINE: NavItem = { name: "Cardápio online", href: "/menu", icon: UtensilsCrossed };
+const ASSISTANT: NavItem = { name: "Assistente IA", href: "/gold/assistant", icon: Brain };
 const WHATSAPP: NavItem = {
   name: "WhatsApp",
   href: "/gold/whatsapp",
   icon: MessageCircle,
-  roles: MANAGERS,
   badge: <WhatsStatusDot className="ring-sidebar" />,
 };
-const APPS: NavItem = { name: "Apps", href: "/apps", icon: Smartphone, roles: MANAGERS };
-const SETTINGS: NavItem = { name: "Configurações", href: "/settings", icon: Settings, roles: MANAGERS };
+const APPS: NavItem = { name: "Apps", href: "/apps", icon: Smartphone };
+const SETTINGS: NavItem = { name: "Configurações", href: "/settings", icon: Settings };
 
 const isInside = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -110,7 +103,7 @@ function NavRow({ item, role, pathname, collapsed, onNavigate }: NavRowProps) {
   }, [active]);
 
   const Icon = item.icon;
-  const children = item.children?.filter((child) => !child.roles || child.roles.includes(role)) ?? [];
+  const children = item.children?.filter((child) => canAccess(role, child.href)) ?? [];
   const hideWhenCollapsed = collapsed && "lg:hidden";
 
   if (children.length < 2 || collapsed) {
@@ -233,7 +226,7 @@ const Sidebar = () => {
       items: [...(plan.hasWhatsAppAccess ? [WHATSAPP] : []), ...(plan.hasAIAccess ? [ASSISTANT] : []), APPS],
     },
   ];
-  const visible = (items: NavItem[]) => (role ? items.filter((item) => item.roles.includes(role)) : []);
+  const visible = (items: NavItem[]) => (role ? items.filter((item) => (item.children ?? [item]).some(({ href }) => canAccess(role, href))) : []);
   const closeMobile = () => setMobileOpen(false);
   const hideWhenCollapsed = collapsed && "lg:hidden";
   const isTrial = trialStatus.subscriptionType === "trial";

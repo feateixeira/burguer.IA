@@ -3,6 +3,7 @@ import { Wallet, FileText, Receipt, CheckCircle2, BarChart3, Calculator, Landmar
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { SubNav } from "@/components/layout/SubNav";
+import { canAccess } from "@/lib/access";
 import { useTeamUser } from "@/components/TeamUserProvider";
 import Cash from "./finance/CashRefactored";
 import Reports from "./finance/Reports";
@@ -11,24 +12,18 @@ import CashReview from "./finance/CashReview";
 import Dashboard from "./Dashboard";
 import Costs from "./Costs";
 
+const SUB_PAGES = [
+  { name: "Dashboard", path: "/finance/dashboard", icon: BarChart3 },
+  { name: "Caixa", path: "/finance/cash", icon: Wallet },
+  { name: "Relatórios", path: "/finance/reports", icon: FileText },
+  { name: "Contas a Pagar/Receber", path: "/finance/accounts", icon: Receipt },
+  { name: "Custos", path: "/finance/costs", icon: Calculator },
+  { name: "Conferência de Caixa", path: "/finance/cash-review", icon: CheckCircle2 },
+];
+
 const Finance = () => {
   const { teamUser } = useTeamUser();
-  const canReview = teamUser?.role === "master" || teamUser?.role === "admin";
-  const isAttendant = teamUser?.role === "atendente";
-
-  const subPages = [
-    { name: "Dashboard", path: "/finance/dashboard", icon: BarChart3 },
-    { name: "Caixa", path: "/finance/cash", icon: Wallet },
-    // Apenas master/admin veem relatórios e contas
-    ...(!isAttendant
-      ? [
-          { name: "Relatórios", path: "/finance/reports", icon: FileText },
-          { name: "Contas a Pagar/Receber", path: "/finance/accounts", icon: Receipt },
-          { name: "Custos", path: "/finance/costs", icon: Calculator },
-        ]
-      : []),
-    ...(canReview ? [{ name: "Conferência de Caixa", path: "/finance/cash-review", icon: CheckCircle2 }] : []),
-  ];
+  const subPages = teamUser ? SUB_PAGES.filter(({ path }) => canAccess(teamUser.role, path)) : SUB_PAGES;
 
   return (
     <AppShell>
@@ -39,8 +34,8 @@ const Finance = () => {
         <Route path="/cash/*" element={<Cash />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/accounts" element={<AccountsPayableReceivable />} />
-        {!isAttendant && <Route path="/costs" element={<Costs />} />}
-        {canReview && <Route path="/cash-review" element={<CashReview />} />}
+        <Route path="/costs" element={<Costs />} />
+        <Route path="/cash-review" element={<CashReview />} />
         <Route path="/" element={<Dashboard />} />
       </Routes>
     </AppShell>

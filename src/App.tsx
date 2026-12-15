@@ -24,6 +24,7 @@ import AssistantSettings from "./pages/gold/AssistantSettings";
 import WhatsApp from "./pages/gold/WhatsApp";
 import { TeamUserProvider } from "@/components/TeamUserProvider";
 import { ConfirmProvider } from "@/hooks/useConfirm";
+import { AccessGuard } from "@/components/AccessGuard";
 import { SessionGuard } from "@/components/SessionGuard";
 import { useSessionCleanup } from "@/hooks/useSessionCleanup";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -59,6 +60,7 @@ const AppContent = () => {
             <TeamUserProvider>
               <ConfirmProvider>
               <SessionGuard>
+              <AccessGuard>
               <Routes>
                 <Route path="/" element={<Auth />} />
                 <Route path="/auth" element={<Auth />} />
@@ -88,6 +90,7 @@ const AppContent = () => {
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
               </Routes>
+              </AccessGuard>
               <AdminNotificationDisplay />
               </SessionGuard>
               </ConfirmProvider>

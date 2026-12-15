@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAll } from "@/lib/fetchAll";
 import { toast } from "sonner";
 import { isFromNaBrasaSite, isNaBrasaName, isSystemAdmin } from "@/lib/tenant";
 
@@ -126,23 +127,27 @@ export async function loadDashboardDataFromDb(
     // Get orders data (flat) - filter by range
     // OTIMIZAÇÃO: Buscar apenas campos necessários (não todos os pedidos completos)
     // Para Dashboard, só precisamos de: total_amount, created_at, status, site_category_quantities
-    let ordersQuery = supabase
-      .from("orders")
-      .select("id, order_number, customer_name, total_amount, created_at, status, payment_method, payment_status, site_category_quantities, source_domain, channel, origin, accepted_and_printed_at, notes, subtotal, order_items(product_id, quantity, unit_price, total_price)")
-      .eq("establishment_id", profile.establishment_id)
-      .gte("created_at", startDate.toISOString())
-      .lte("created_at", endDate.toISOString());
+    const buildOrdersQuery = () => {
+      let ordersQuery = supabase
+        .from("orders")
+        .select("id, order_number, customer_name, total_amount, created_at, status, payment_method, payment_status, site_category_quantities, source_domain, channel, origin, accepted_and_printed_at, notes, subtotal, order_items(product_id, quantity, unit_price, total_price, notes)")
+        .eq("establishment_id", profile.establishment_id)
+        .gte("created_at", startDate.toISOString())
+        .lte("created_at", endDate.toISOString());
     
-    // Para Na Brasa: contar apenas pedidos do site que foram aceitos e impressos
-    // Ou pedidos que não são do site (PDV, balcão, etc)
-    // Para outros usuários: contar todos os pedidos normalmente
-    if (isNaBrasa) {
-      // Filtrar: pedidos do site só contam se accepted_and_printed_at não for null
-      // OU pedidos que não são do site (sem source_domain/channel online)
-      ordersQuery = ordersQuery.or(`accepted_and_printed_at.not.is.null,source_domain.is.null,channel.neq.online,origin.neq.site`);
-    }
+      // Para Na Brasa: contar apenas pedidos do site que foram aceitos e impressos
+      // Ou pedidos que não são do site (PDV, balcão, etc)
+      // Para outros usuários: contar todos os pedidos normalmente
+      if (isNaBrasa) {
+        // Filtrar: pedidos do site só contam se accepted_and_printed_at não for null
+        // OU pedidos que não são do site (sem source_domain/channel online)
+        ordersQuery = ordersQuery.or(`accepted_and_printed_at.not.is.null,source_domain.is.null,channel.neq.online,origin.neq.site`);
+      }
     
-    const { data: orders, error: ordersError } = await ordersQuery.order("created_at", { ascending: false });
+      return ordersQuery.order("created_at", { ascending: false });
+    };
+
+    const { data: orders, error: ordersError } = await fetchAll(buildOrdersQuery);
     
     if (ordersError) {
       console.error('Erro ao carregar pedidos:', ordersError);
@@ -165,24 +170,30 @@ export async function loadDashboardDataFromDb(
 
     // Get top 5 customers by number of orders - apenas clientes cadastrados
     // OTIMIZAÇÃO: Buscar clientes e pedidos de uma vez (evita N+1)
-    const { data: customersData } = await supabase
-      .from("customers")
-      .select("id, name, phone")
-      .eq("establishment_id", profile.establishment_id)
-      .eq("active", true);
+    const { data: customersData } = await fetchAll(() =>
+      supabase
+        .from("customers")
+        .select("id, name, phone")
+        .eq("establishment_id", profile.establishment_id)
+        .eq("active", true),
+    );
 
     // Buscar todos os pedidos relevantes de uma vez
-    let customerOrdersQuery = supabase
-      .from("orders")
-      .select("id, customer_id, customer_name, customer_phone, total_amount, created_at")
-      .eq("establishment_id", profile.establishment_id);
+    const buildCustomerOrdersQuery = () => {
+      let customerOrdersQuery = supabase
+        .from("orders")
+        .select("id, customer_id, customer_name, customer_phone, total_amount, created_at")
+        .eq("establishment_id", profile.establishment_id);
     
-    // Para Na Brasa: aplicar filtro
-    if (isNaBrasa) {
-      customerOrdersQuery = customerOrdersQuery.or(`accepted_and_printed_at.not.is.null,source_domain.is.null,channel.neq.online,origin.neq.site`);
-    }
+      // Para Na Brasa: aplicar filtro
+      if (isNaBrasa) {
+        customerOrdersQuery = customerOrdersQuery.or(`accepted_and_printed_at.not.is.null,source_domain.is.null,channel.neq.online,origin.neq.site`);
+      }
     
-    const { data: allCustomerOrders } = await customerOrdersQuery;
+      return customerOrdersQuery;
+    };
+
+    const { data: allCustomerOrders } = await fetchAll(buildCustomerOrdersQuery);
     
     // Organizar pedidos por cliente
     const customerTotals: { [key: string]: { name: string, phone: string, total: number, orders: number } } = {};
@@ -392,245 +403,139 @@ export async function loadDashboardDataFromDb(
         });
       }
 
-      const orderIds = ordersArray.map((o: any) => o.id);
-      
-      if (orderIds.length > 0) {
-        const { data: items, error: itemsError } = await supabase
-          .from('order_items')
-          .select('order_id, product_id, quantity, total_price, notes')
-          .in('order_id', orderIds);
-
-        if (itemsError) {
-          console.error('Error loading order items:', itemsError);
+      // Os itens já vieram junto com os pedidos
+      const items = ordersArray.flatMap((order: any) =>
+        (order.order_items || []).map((item: any) => ({ ...item, order_id: order.id })),
+      );
+      if (items.length > 0) {
+        // Separar itens com e sem product_id
+        // Para Na Brasa: identificar pedidos do site que já foram processados via site_category_quantities
+        // Esses pedidos NÃO devem ser processados nas categorias normais para evitar duplicação
+        const siteOrderIds = new Set<string>();
+        if (isNaBrasa && ordersArray.length > 0) {
+          ordersArray.forEach((order: any) => {
+            const isFromSite = isFromNaBrasaSite(order);
+            const wasAcceptedAndPrinted = order.accepted_and_printed_at !== null && order.accepted_and_printed_at !== undefined;
+            let siteCategories = order.site_category_quantities;
+            if (typeof siteCategories === 'string') {
+              try {
+                siteCategories = JSON.parse(siteCategories);
+              } catch (e) {
+                siteCategories = null;
+              }
+            }
+            
+            if (isFromSite && wasAcceptedAndPrinted && siteCategories && typeof siteCategories === 'object' && Object.keys(siteCategories).length > 0) {
+              siteOrderIds.add(order.id);
+            }
+          });
         }
+        
+        // IMPORTANTE: Para o Top 5 Produtos, precisamos processar TODOS os itens (incluindo do site)
+        // Mas para as categorias, excluímos pedidos do site que já foram processados via site_category_quantities
+        const itemsWithProductId = items.filter((i: any) => i.product_id);
+        const itemsWithoutProductId = items.filter((i: any) => !i.product_id);
+        
+        // Separar itens para categorias (excluindo pedidos do site) e para Top 5 (incluindo todos)
+        const itemsWithProductIdForCategories = itemsWithProductId.filter((i: any) => !siteOrderIds.has(i.order_id));
+        
+        const categoryTotals: Record<string, number> = {};
+        const productTotals: Record<string, { name: string; quantity: number; revenue: number }> = {};
+        
+        // Processar itens com product_id (buscar produtos no banco)
+        // Para categorias: usar apenas itens que NÃO são de pedidos do site
+        if (itemsWithProductIdForCategories.length > 0) {
+          const productIds = Array.from(new Set(itemsWithProductIdForCategories.map((i: any) => i.product_id).filter(Boolean)));
+          
+          if (productIds.length > 0) {
+            const { data: products, error: productsError } = await supabase
+              .from('products')
+              .select('id, name, category_id')
+              .in('id', productIds);
 
-        if (items && items.length > 0) {
-          // Separar itens com e sem product_id
-          // Para Na Brasa: identificar pedidos do site que já foram processados via site_category_quantities
-          // Esses pedidos NÃO devem ser processados nas categorias normais para evitar duplicação
-          const siteOrderIds = new Set<string>();
-          if (isNaBrasa && ordersArray.length > 0) {
-            ordersArray.forEach((order: any) => {
-              const isFromSite = isFromNaBrasaSite(order);
-              const wasAcceptedAndPrinted = order.accepted_and_printed_at !== null && order.accepted_and_printed_at !== undefined;
-              let siteCategories = order.site_category_quantities;
-              if (typeof siteCategories === 'string') {
-                try {
-                  siteCategories = JSON.parse(siteCategories);
-                } catch (e) {
-                  siteCategories = null;
-                }
-              }
+            if (productsError) {
+              console.error('Error loading products:', productsError);
+            }
+
+            if (products && products.length > 0) {
+              const categoryIds = Array.from(new Set(products.map((p: any) => p.category_id).filter(Boolean)));
               
-              if (isFromSite && wasAcceptedAndPrinted && siteCategories && typeof siteCategories === 'object' && Object.keys(siteCategories).length > 0) {
-                siteOrderIds.add(order.id);
-              }
-            });
-          }
-          
-          // IMPORTANTE: Para o Top 5 Produtos, precisamos processar TODOS os itens (incluindo do site)
-          // Mas para as categorias, excluímos pedidos do site que já foram processados via site_category_quantities
-          const itemsWithProductId = items.filter((i: any) => i.product_id);
-          const itemsWithoutProductId = items.filter((i: any) => !i.product_id);
-          
-          // Separar itens para categorias (excluindo pedidos do site) e para Top 5 (incluindo todos)
-          const itemsWithProductIdForCategories = itemsWithProductId.filter((i: any) => !siteOrderIds.has(i.order_id));
-          
-          const categoryTotals: Record<string, number> = {};
-          const productTotals: Record<string, { name: string; quantity: number; revenue: number }> = {};
-          
-          // Processar itens com product_id (buscar produtos no banco)
-          // Para categorias: usar apenas itens que NÃO são de pedidos do site
-          if (itemsWithProductIdForCategories.length > 0) {
-            const productIds = Array.from(new Set(itemsWithProductIdForCategories.map((i: any) => i.product_id).filter(Boolean)));
-            
-            if (productIds.length > 0) {
-              const { data: products, error: productsError } = await supabase
-                .from('products')
-                .select('id, name, category_id')
-                .in('id', productIds);
-
-              if (productsError) {
-                console.error('Error loading products:', productsError);
-              }
-
-              if (products && products.length > 0) {
-                const categoryIds = Array.from(new Set(products.map((p: any) => p.category_id).filter(Boolean)));
+              let categories: any[] = [];
+              if (categoryIds.length > 0) {
+                const { data: categoriesData, error: categoriesError } = await supabase
+                  .from('categories')
+                  .select('id, name')
+                  .in('id', categoryIds);
                 
-                let categories: any[] = [];
-                if (categoryIds.length > 0) {
-                  const { data: categoriesData, error: categoriesError } = await supabase
-                    .from('categories')
-                    .select('id, name')
-                    .in('id', categoryIds);
-                  
-                  if (categoriesError) {
-                    console.error('Error loading categories:', categoriesError);
-                  }
-                  
-                  categories = categoriesData || [];
+                if (categoriesError) {
+                  console.error('Error loading categories:', categoriesError);
                 }
-
-                const productMap = new Map(products.map((p: any) => [p.id, p]));
-                const categoryMap = new Map(categories.map((c: any) => [c.id, c.name]));
-
-                itemsWithProductIdForCategories.forEach((item: any) => {
-                  const prod = productMap.get(item.product_id);
-                  const catName = prod?.category_id ? (categoryMap.get(prod.category_id) || 'Outros') : 'Outros';
-
-                  categoryTotals[catName] = (categoryTotals[catName] || 0) + (Number(item.total_price) || 0);
-                });
-              }
-            }
-          }
-          
-          // Processar TODOS os itens com product_id para o Top 5 Produtos (incluindo do site)
-          if (itemsWithProductId.length > 0) {
-            const productIds = Array.from(new Set(itemsWithProductId.map((i: any) => i.product_id).filter(Boolean)));
-            
-            if (productIds.length > 0) {
-              const { data: products, error: productsError } = await supabase
-                .from('products')
-                .select('id, name')
-                .in('id', productIds);
-
-              if (productsError) {
-                console.error('Error loading products:', productsError);
+                
+                categories = categoriesData || [];
               }
 
-              if (products && products.length > 0) {
-                const productMap = new Map(products.map((p: any) => [p.id, p]));
+              const productMap = new Map(products.map((p: any) => [p.id, p]));
+              const categoryMap = new Map(categories.map((c: any) => [c.id, c.name]));
 
-                itemsWithProductId.forEach((item: any) => {
-                  const prod = productMap.get(item.product_id);
-                  const prodName = prod?.name || 'Produto';
+              itemsWithProductIdForCategories.forEach((item: any) => {
+                const prod = productMap.get(item.product_id);
+                const catName = prod?.category_id ? (categoryMap.get(prod.category_id) || 'Outros') : 'Outros';
 
-                  if (!productTotals[prodName]) {
-                    productTotals[prodName] = { name: prodName, quantity: 0, revenue: 0 };
-                  }
-                  productTotals[prodName].quantity += Number(item.quantity) || 0;
-                  productTotals[prodName].revenue += Number(item.total_price) || 0;
-                });
-              }
-            }
-          }
-          
-          // Processar itens sem product_id (do site) - buscar nomes a partir dos dados originais do pedido
-          // IMPORTANTE: Processar TODOS os itens sem product_id para o Top 5, mesmo que sejam de pedidos do site
-          if (itemsWithoutProductId.length > 0 && isNaBrasa) {
-            // Buscar os pedidos relacionados para pegar os dados originais
-            const orderIdsForItems = Array.from(new Set(itemsWithoutProductId.map((i: any) => i.order_id)));
-            
-            // Buscar os pedidos com notes para tentar extrair nomes dos produtos
-            const { data: ordersWithItems } = await supabase
-              .from('orders')
-              .select('id, notes')
-              .in('id', orderIdsForItems);
-            
-            // Criar um mapa de order_id -> notes para buscar nomes
-            const orderNotesMap = new Map();
-            if (ordersWithItems) {
-              ordersWithItems.forEach((o: any) => {
-                orderNotesMap.set(o.id, o.notes);
+                categoryTotals[catName] = (categoryTotals[catName] || 0) + (Number(item.total_price) || 0);
               });
             }
-            
-            // Para cada item sem product_id, tentar extrair o nome do notes ou usar genérico
-            itemsWithoutProductId.forEach((item: any) => {
-              let prodName = `Produto do Site (R$ ${Number(item.total_price).toFixed(2)})`;
-              
-              // Tentar extrair nome do notes do pedido (formato: [1x Nome do Produto - ... R$ XX.XX])
-              const orderNotes = orderNotesMap.get(item.order_id) || '';
-              if (orderNotes && orderNotes.includes('[')) {
-                // Usar a mesma regex robusta usada na seção de categorias
-                const bracketMatches = [...orderNotes.matchAll(/\[(\d+)x\s+([^\]]+?)\]/gs)];
-                
-                if (bracketMatches.length > 0) {
-                  // Tentar encontrar o match baseado no preço
-                  for (const match of bracketMatches) {
-                    const qty = Number(match[1]) || 1;
-                    const fullContent = match[2] || '';
-                    
-                    // Extrair o preço primeiro (R$ 30.00)
-                    const priceMatch = fullContent.match(/R\$\s*([\d.,]+)/);
-                    const priceStr = priceMatch ? priceMatch[1].replace(',', '.') : '';
-                    const price = priceStr ? parseFloat(priceStr) : 0;
-                    const totalPrice = price * qty;
-                    
-                    // Verificar se o preço corresponde ao item atual
-                    const itemTotalPrice = Number(item.total_price) || 0;
-                    if (price > 0 && (Math.abs(totalPrice - itemTotalPrice) < 0.01 || Math.abs(price - (itemTotalPrice / item.quantity)) < 0.01)) {
-                      // Extrair o nome (tudo antes do primeiro " - " ou antes de "R$")
-                      let name = fullContent;
-                      // Remover o preço da string
-                      name = name.replace(/\s*R\$\s*[\d.,]+.*$/, '');
-                      // Pegar tudo antes do primeiro " - " que precede informações extras
-                      const nameMatch = name.match(/^([^-]+?)(?:\s*-\s*(?:Duplo|Simples|Normal|Pequena|Média|Grande|Outro|etc)[\s-]*|$)/i);
-                      if (nameMatch) {
-                        name = nameMatch[1];
-                      } else {
-                        // Se não encontrou, pegar tudo antes de " - "
-                        const dashIndex = name.indexOf(' - ');
-                        if (dashIndex > 0) {
-                          name = name.substring(0, dashIndex);
-                        }
-                      }
-                      
-                      // Limpar o nome (remover quebras de linha, espaços extras, etc)
-                      name = name
-                        .replace(/\n+/g, ' ')  // Substituir quebras de linha por espaço
-                        .replace(/\s+/g, ' ')  // Múltiplos espaços por um só
-                        .trim();
-                      
-                      // Remover linhas que são apenas "Molhos:", "Obs:", etc
-                      if (name && !name.match(/^(Molhos?:|Obs?:|Observação?:)$/i)) {
-                        prodName = name;
-                        break;
-                      }
-                    }
-                  }
-                }
-              }
-              
-              // Se não encontrou no notes, usar o nome do notes do próprio item se disponível
-              if (prodName.startsWith('Produto do Site') && item.notes) {
-                // Tentar extrair nome do notes do item
-                const itemMatch = item.notes.match(/^([^-]+?)(?:\s*-|$)/);
-                if (itemMatch && itemMatch[1]) {
-                  prodName = itemMatch[1].trim();
-                }
-              }
-              
-              // Adicionar ao Top 5
-              if (!productTotals[prodName]) {
-                productTotals[prodName] = { name: prodName, quantity: 0, revenue: 0 };
-              }
-              productTotals[prodName].quantity += Number(item.quantity) || 0;
-              productTotals[prodName].revenue += Number(item.total_price) || 0;
-            });
           }
+        }
+        
+        // Processar TODOS os itens com product_id para o Top 5 Produtos (incluindo do site)
+        if (itemsWithProductId.length > 0) {
+          const productIds = Array.from(new Set(itemsWithProductId.map((i: any) => i.product_id).filter(Boolean)));
           
-          // Para pedidos do site que têm site_category_quantities mas podem não ter todos os order_items salvos
-          // IMPORTANTE: Processar TODOS os pedidos do site (mesmo os já processados via site_category_quantities)
-          // para garantir que TODOS os itens apareçam no Top 5 Produtos
-          if (isNaBrasa && ordersArray.length > 0) {
-            const siteOrdersToProcess = ordersArray.filter((o: any) => {
-              const isFromSite = isFromNaBrasaSite(o);
-              const wasAcceptedAndPrinted = o.accepted_and_printed_at !== null && o.accepted_and_printed_at !== undefined;
-              // Processar TODOS os pedidos do site aceitos/impressos, independente de terem order_items ou não
-              return isFromSite && wasAcceptedAndPrinted && o.notes && o.notes.includes('[');
-            });
+          if (productIds.length > 0) {
+            const { data: products, error: productsError } = await supabase
+              .from('products')
+              .select('id, name')
+              .in('id', productIds);
+
+            if (productsError) {
+              console.error('Error loading products:', productsError);
+            }
+
+            if (products && products.length > 0) {
+              const productMap = new Map(products.map((p: any) => [p.id, p]));
+
+              itemsWithProductId.forEach((item: any) => {
+                const prod = productMap.get(item.product_id);
+                const prodName = prod?.name || 'Produto';
+
+                if (!productTotals[prodName]) {
+                  productTotals[prodName] = { name: prodName, quantity: 0, revenue: 0 };
+                }
+                productTotals[prodName].quantity += Number(item.quantity) || 0;
+                productTotals[prodName].revenue += Number(item.total_price) || 0;
+              });
+            }
+          }
+        }
+        
+        // Processar itens sem product_id (do site) - buscar nomes a partir dos dados originais do pedido
+        // IMPORTANTE: Processar TODOS os itens sem product_id para o Top 5, mesmo que sejam de pedidos do site
+        if (itemsWithoutProductId.length > 0 && isNaBrasa) {
+          // Mapa de order_id -> notes para buscar nomes
+          const orderNotesMap = new Map(ordersArray.map((o: any) => [o.id, o.notes]));
+          
+          // Para cada item sem product_id, tentar extrair o nome do notes ou usar genérico
+          itemsWithoutProductId.forEach((item: any) => {
+            let prodName = `Produto do Site (R$ ${Number(item.total_price).toFixed(2)})`;
             
-            // Para cada pedido do site, extrair TODOS os itens do notes para garantir que apareçam no Top 5
-            for (const order of siteOrdersToProcess) {
-              // Extrair TODOS os itens do notes (mesmo que já existam order_items)
-              // Isso garante que todos os produtos apareçam no Top 5
-              if (order.notes && order.notes.includes('[')) {
-                // Melhorar regex para capturar diferentes formatos (incluindo quebras de linha)
-                // Formato: [1x Nome do Produto - ... R$ 30.00 ...]
-                // Usar uma regex que captura todo o conteúdo do colchete e depois extrair nome e preço
-                const bracketMatches = [...order.notes.matchAll(/\[(\d+)x\s+([^\]]+?)\]/gs)];
-                
+            // Tentar extrair nome do notes do pedido (formato: [1x Nome do Produto - ... R$ XX.XX])
+            const orderNotes = orderNotesMap.get(item.order_id) || '';
+            if (orderNotes && orderNotes.includes('[')) {
+              // Usar a mesma regex robusta usada na seção de categorias
+              const bracketMatches = [...orderNotes.matchAll(/\[(\d+)x\s+([^\]]+?)\]/gs)];
+              
+              if (bracketMatches.length > 0) {
+                // Tentar encontrar o match baseado no preço
                 for (const match of bracketMatches) {
                   const qty = Number(match[1]) || 1;
                   const fullContent = match[2] || '';
@@ -639,124 +544,207 @@ export async function loadDashboardDataFromDb(
                   const priceMatch = fullContent.match(/R\$\s*([\d.,]+)/);
                   const priceStr = priceMatch ? priceMatch[1].replace(',', '.') : '';
                   const price = priceStr ? parseFloat(priceStr) : 0;
+                  const totalPrice = price * qty;
                   
-                  // Extrair o nome (tudo antes do primeiro " - " ou antes de "R$")
-                  let name = fullContent;
-                  // Remover o preço da string
-                  name = name.replace(/\s*R\$\s*[\d.,]+.*$/, '');
-                  // Pegar tudo antes do primeiro " - " que precede informações extras
-                  const nameMatch = name.match(/^([^-]+?)(?:\s*-\s*(?:Duplo|Simples|Normal|Pequena|Média|Grande|Outro|etc)[\s-]*|$)/i);
-                  if (nameMatch) {
-                    name = nameMatch[1];
-                  } else {
-                    // Se não encontrou, pegar tudo antes de " - "
-                    const dashIndex = name.indexOf(' - ');
-                    if (dashIndex > 0) {
-                      name = name.substring(0, dashIndex);
-                    }
-                  }
-                  
-                  // Limpar o nome (remover quebras de linha, espaços extras, linhas vazias, etc)
-                  name = name
-                    .replace(/\n+/g, ' ')  // Substituir quebras de linha por espaço
-                    .replace(/\s+/g, ' ')  // Múltiplos espaços por um só
-                    .trim();
-                  
-                  // Remover linhas que são apenas "Molhos:", "Obs:", etc
-                  if (name.match(/^(Molhos?:|Obs?:|Observação?:)$/i)) {
-                    continue; // Pular este item
-                  }
-                  
-                  if (name && price > 0) {
-                    // Verificar se já existe nos productTotals com nome similar (para evitar duplicação)
-                    const existingProdKey = Object.keys(productTotals).find((pName) => {
-                      const pNameLower = pName.toLowerCase().trim();
-                      const nameLower = name.toLowerCase().trim();
-                      // Comparação exata ou muito similar
-                      return pNameLower === nameLower || 
-                             pNameLower.includes(nameLower) || 
-                             nameLower.includes(pNameLower);
-                    });
-                    
-                    if (existingProdKey) {
-                      // Se já existe, usar o nome existente para consolidar
-                      productTotals[existingProdKey].quantity += qty;
-                      productTotals[existingProdKey].revenue += price * qty;
+                  // Verificar se o preço corresponde ao item atual
+                  const itemTotalPrice = Number(item.total_price) || 0;
+                  if (price > 0 && (Math.abs(totalPrice - itemTotalPrice) < 0.01 || Math.abs(price - (itemTotalPrice / item.quantity)) < 0.01)) {
+                    // Extrair o nome (tudo antes do primeiro " - " ou antes de "R$")
+                    let name = fullContent;
+                    // Remover o preço da string
+                    name = name.replace(/\s*R\$\s*[\d.,]+.*$/, '');
+                    // Pegar tudo antes do primeiro " - " que precede informações extras
+                    const nameMatch = name.match(/^([^-]+?)(?:\s*-\s*(?:Duplo|Simples|Normal|Pequena|Média|Grande|Outro|etc)[\s-]*|$)/i);
+                    if (nameMatch) {
+                      name = nameMatch[1];
                     } else {
-                      // Adicionar novo item
-                      if (!productTotals[name]) {
-                        productTotals[name] = { name, quantity: 0, revenue: 0 };
+                      // Se não encontrou, pegar tudo antes de " - "
+                      const dashIndex = name.indexOf(' - ');
+                      if (dashIndex > 0) {
+                        name = name.substring(0, dashIndex);
                       }
-                      productTotals[name].quantity += qty;
-                      productTotals[name].revenue += price * qty;
+                    }
+                    
+                    // Limpar o nome (remover quebras de linha, espaços extras, etc)
+                    name = name
+                      .replace(/\n+/g, ' ')  // Substituir quebras de linha por espaço
+                      .replace(/\s+/g, ' ')  // Múltiplos espaços por um só
+                      .trim();
+                    
+                    // Remover linhas que são apenas "Molhos:", "Obs:", etc
+                    if (name && !name.match(/^(Molhos?:|Obs?:|Observação?:)$/i)) {
+                      prodName = name;
+                      break;
                     }
                   }
                 }
               }
             }
+            
+            // Se não encontrou no notes, usar o nome do notes do próprio item se disponível
+            if (prodName.startsWith('Produto do Site') && item.notes) {
+              // Tentar extrair nome do notes do item
+              const itemMatch = item.notes.match(/^([^-]+?)(?:\s*-|$)/);
+              if (itemMatch && itemMatch[1]) {
+                prodName = itemMatch[1].trim();
+              }
+            }
+            
+            // Adicionar ao Top 5
+            if (!productTotals[prodName]) {
+              productTotals[prodName] = { name: prodName, quantity: 0, revenue: 0 };
+            }
+            productTotals[prodName].quantity += Number(item.quantity) || 0;
+            productTotals[prodName].revenue += Number(item.total_price) || 0;
+          });
+        }
+        
+        // Para pedidos do site que têm site_category_quantities mas podem não ter todos os order_items salvos
+        // IMPORTANTE: Processar TODOS os pedidos do site (mesmo os já processados via site_category_quantities)
+        // para garantir que TODOS os itens apareçam no Top 5 Produtos
+        if (isNaBrasa && ordersArray.length > 0) {
+          const siteOrdersToProcess = ordersArray.filter((o: any) => {
+            const isFromSite = isFromNaBrasaSite(o);
+            const wasAcceptedAndPrinted = o.accepted_and_printed_at !== null && o.accepted_and_printed_at !== undefined;
+            // Processar TODOS os pedidos do site aceitos/impressos, independente de terem order_items ou não
+            return isFromSite && wasAcceptedAndPrinted && o.notes && o.notes.includes('[');
+          });
+          
+          // Para cada pedido do site, extrair TODOS os itens do notes para garantir que apareçam no Top 5
+          for (const order of siteOrdersToProcess) {
+            // Extrair TODOS os itens do notes (mesmo que já existam order_items)
+            // Isso garante que todos os produtos apareçam no Top 5
+            if (order.notes && order.notes.includes('[')) {
+              // Melhorar regex para capturar diferentes formatos (incluindo quebras de linha)
+              // Formato: [1x Nome do Produto - ... R$ 30.00 ...]
+              // Usar uma regex que captura todo o conteúdo do colchete e depois extrair nome e preço
+              const bracketMatches = [...order.notes.matchAll(/\[(\d+)x\s+([^\]]+?)\]/gs)];
+              
+              for (const match of bracketMatches) {
+                const qty = Number(match[1]) || 1;
+                const fullContent = match[2] || '';
+                
+                // Extrair o preço primeiro (R$ 30.00)
+                const priceMatch = fullContent.match(/R\$\s*([\d.,]+)/);
+                const priceStr = priceMatch ? priceMatch[1].replace(',', '.') : '';
+                const price = priceStr ? parseFloat(priceStr) : 0;
+                
+                // Extrair o nome (tudo antes do primeiro " - " ou antes de "R$")
+                let name = fullContent;
+                // Remover o preço da string
+                name = name.replace(/\s*R\$\s*[\d.,]+.*$/, '');
+                // Pegar tudo antes do primeiro " - " que precede informações extras
+                const nameMatch = name.match(/^([^-]+?)(?:\s*-\s*(?:Duplo|Simples|Normal|Pequena|Média|Grande|Outro|etc)[\s-]*|$)/i);
+                if (nameMatch) {
+                  name = nameMatch[1];
+                } else {
+                  // Se não encontrou, pegar tudo antes de " - "
+                  const dashIndex = name.indexOf(' - ');
+                  if (dashIndex > 0) {
+                    name = name.substring(0, dashIndex);
+                  }
+                }
+                
+                // Limpar o nome (remover quebras de linha, espaços extras, linhas vazias, etc)
+                name = name
+                  .replace(/\n+/g, ' ')  // Substituir quebras de linha por espaço
+                  .replace(/\s+/g, ' ')  // Múltiplos espaços por um só
+                  .trim();
+                
+                // Remover linhas que são apenas "Molhos:", "Obs:", etc
+                if (name.match(/^(Molhos?:|Obs?:|Observação?:)$/i)) {
+                  continue; // Pular este item
+                }
+                
+                if (name && price > 0) {
+                  // Verificar se já existe nos productTotals com nome similar (para evitar duplicação)
+                  const existingProdKey = Object.keys(productTotals).find((pName) => {
+                    const pNameLower = pName.toLowerCase().trim();
+                    const nameLower = name.toLowerCase().trim();
+                    // Comparação exata ou muito similar
+                    return pNameLower === nameLower || 
+                           pNameLower.includes(nameLower) || 
+                           nameLower.includes(pNameLower);
+                  });
+                  
+                  if (existingProdKey) {
+                    // Se já existe, usar o nome existente para consolidar
+                    productTotals[existingProdKey].quantity += qty;
+                    productTotals[existingProdKey].revenue += price * qty;
+                  } else {
+                    // Adicionar novo item
+                    if (!productTotals[name]) {
+                      productTotals[name] = { name, quantity: 0, revenue: 0 };
+                    }
+                    productTotals[name].quantity += qty;
+                    productTotals[name].revenue += price * qty;
+                  }
+                }
+              }
+            }
           }
+        }
 
-          // Mesclar categorias do sistema com categorias do site (Na Brasa)
-          Object.entries(categoryTotals).forEach(([name, value]) => {
-            const existingCat = categoryData.find(c => c.name === name);
-            if (existingCat) {
-              existingCat.value += Number(value) || 0;
-            } else {
-              categoryData.push({
-                name,
-                value: Number(value) || 0,
-                color: colorPalette[categoryData.length % colorPalette.length]
-              });
-            }
+        // Mesclar categorias do sistema com categorias do site (Na Brasa)
+        Object.entries(categoryTotals).forEach(([name, value]) => {
+          const existingCat = categoryData.find(c => c.name === name);
+          if (existingCat) {
+            existingCat.value += Number(value) || 0;
+          } else {
+            categoryData.push({
+              name,
+              value: Number(value) || 0,
+              color: colorPalette[categoryData.length % colorPalette.length]
+            });
+          }
+        });
+
+        // Mesclar produtos do sistema com produtos do site (Na Brasa)
+        Object.entries(productTotals).forEach(([prodName, prodData]) => {
+          const existingProd = topProducts.find(p => p.name === prodName);
+          if (existingProd) {
+            existingProd.quantity += prodData.quantity;
+            existingProd.revenue += prodData.revenue;
+          } else {
+            topProducts.push({
+              name: prodData.name,
+              quantity: prodData.quantity,
+              revenue: prodData.revenue
+            });
+          }
+        });
+
+        // NÃO adicionar categorias do site ao Top 5 Produtos
+        // As categorias do site (burger, side, drink) são apenas para "Vendas por Categoria"
+        // O Top 5 deve mostrar apenas produtos individuais reais
+
+        // Ordenar e limitar
+        categoryData = categoryData
+          .sort((a, b) => b.value - a.value);
+
+        // IMPORTANTE: Garantir que a soma das categorias bata com o total de vendas
+        // Calcular a soma atual das categorias
+        const categoriesSum = categoryData.reduce((sum, cat) => sum + (Number(cat.value) || 0), 0);
+        const totalRevenueForCategories = ordersArray.reduce((sum: number, order: any) => sum + (Number(order.total_amount) || 0), 0);
+        const difference = totalRevenueForCategories - categoriesSum;
+        
+        // Se houver diferença e houver categorias, distribuir proporcionalmente
+        if (Math.abs(difference) > 0.01 && categoryData.length > 0 && categoriesSum > 0) {
+          // Distribuir a diferença proporcionalmente entre as categorias existentes
+          categoryData.forEach((cat) => {
+            const proportion = (Number(cat.value) || 0) / categoriesSum;
+            cat.value = (Number(cat.value) || 0) + (difference * proportion);
           });
-
-          // Mesclar produtos do sistema com produtos do site (Na Brasa)
-          Object.entries(productTotals).forEach(([prodName, prodData]) => {
-            const existingProd = topProducts.find(p => p.name === prodName);
-            if (existingProd) {
-              existingProd.quantity += prodData.quantity;
-              existingProd.revenue += prodData.revenue;
-            } else {
-              topProducts.push({
-                name: prodData.name,
-                quantity: prodData.quantity,
-                revenue: prodData.revenue
-              });
-            }
-          });
-
-          // NÃO adicionar categorias do site ao Top 5 Produtos
-          // As categorias do site (burger, side, drink) são apenas para "Vendas por Categoria"
-          // O Top 5 deve mostrar apenas produtos individuais reais
-
-          // Ordenar e limitar
+          
+          // Reordenar após ajuste
           categoryData = categoryData
             .sort((a, b) => b.value - a.value);
-
-          // IMPORTANTE: Garantir que a soma das categorias bata com o total de vendas
-          // Calcular a soma atual das categorias
-          const categoriesSum = categoryData.reduce((sum, cat) => sum + (Number(cat.value) || 0), 0);
-          const totalRevenueForCategories = ordersArray.reduce((sum: number, order: any) => sum + (Number(order.total_amount) || 0), 0);
-          const difference = totalRevenueForCategories - categoriesSum;
-          
-          // Se houver diferença e houver categorias, distribuir proporcionalmente
-          if (Math.abs(difference) > 0.01 && categoryData.length > 0 && categoriesSum > 0) {
-            // Distribuir a diferença proporcionalmente entre as categorias existentes
-            categoryData.forEach((cat) => {
-              const proportion = (Number(cat.value) || 0) / categoriesSum;
-              cat.value = (Number(cat.value) || 0) + (difference * proportion);
-            });
-            
-            // Reordenar após ajuste
-            categoryData = categoryData
-              .sort((a, b) => b.value - a.value);
-          }
-
-          topProducts = topProducts
-            .sort((a, b) => b.quantity - a.quantity)
-            .slice(0, 5)
-            .map(p => ({ ...p, quantity: Number(p.quantity) || 0, revenue: Number(p.revenue) || 0 }));
         }
+
+        topProducts = topProducts
+          .sort((a, b) => b.quantity - a.quantity)
+          .slice(0, 5)
+          .map(p => ({ ...p, quantity: Number(p.quantity) || 0, revenue: Number(p.revenue) || 0 }));
       }
     }
 
@@ -770,11 +758,13 @@ export async function loadDashboardDataFromDb(
     // Buscar todos os pedidos dos últimos 3 meses
     // IMPORTANTE: Incluir campos necessários para o filtro do Na Brasa
     // NÃO aplicar filtro .or() na query - buscar todos e filtrar manualmente depois
-    const { data: last3MonthsOrders } = await supabase
-      .from("orders")
-      .select("id, total_amount, created_at, accepted_and_printed_at, source_domain, channel, origin")
-      .eq("establishment_id", profile.establishment_id)
-      .gte("created_at", threeMonthsAgo.toISOString());
+    const { data: last3MonthsOrders } = await fetchAll(() =>
+      supabase
+        .from("orders")
+        .select("id, total_amount, created_at, accepted_and_printed_at, source_domain, channel, origin")
+        .eq("establishment_id", profile.establishment_id)
+        .gte("created_at", threeMonthsAgo.toISOString()),
+    );
     
     let last3MonthsOrdersArray = last3MonthsOrders || [];
     
@@ -991,18 +981,22 @@ export async function loadDashboardDataFromDb(
 
     // Calculate monthly totals for goals - SEMPRE calcular do mês atual, independente do filtro
     // Buscar pedidos do mês atual separadamente
-    let monthlyOrdersQuery = supabase
-      .from("orders")
-      .select("id, total_amount")
-      .eq("establishment_id", profile.establishment_id)
-      .gte("created_at", monthStart.toISOString());
+    const buildMonthlyOrdersQuery = () => {
+      let monthlyOrdersQuery = supabase
+        .from("orders")
+        .select("id, total_amount")
+        .eq("establishment_id", profile.establishment_id)
+        .gte("created_at", monthStart.toISOString());
     
-    // Para Na Brasa: aplicar mesmo filtro
-    if (isNaBrasa) {
-      monthlyOrdersQuery = monthlyOrdersQuery.or(`accepted_and_printed_at.not.is.null,source_domain.is.null,channel.neq.online,origin.neq.site`);
-    }
+      // Para Na Brasa: aplicar mesmo filtro
+      if (isNaBrasa) {
+        monthlyOrdersQuery = monthlyOrdersQuery.or(`accepted_and_printed_at.not.is.null,source_domain.is.null,channel.neq.online,origin.neq.site`);
+      }
     
-    const { data: monthlyOrdersData } = await monthlyOrdersQuery;
+      return monthlyOrdersQuery;
+    };
+
+    const { data: monthlyOrdersData } = await fetchAll(buildMonthlyOrdersQuery);
     const monthlyRevenue = (monthlyOrdersData || []).reduce((sum: number, o: any) => sum + (Number(o.total_amount) || 0), 0);
     const monthlyOrdersCount = monthlyOrdersData?.length || 0;
     

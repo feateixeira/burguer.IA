@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAll } from "@/lib/fetchAll";
 import { toast } from "sonner";
 import { revalidateHelpers } from "@/utils/revalidateCache";
 import { Edit, Trash2, Users, UserPlus, Crown, Phone } from "lucide-react";
@@ -70,16 +71,18 @@ const Customers = () => {
       setEstablishmentId(profile.establishment_id);
 
       // Load all customers
-      const { data: customersData } = await supabase
-        .from("customers")
-        .select(`
-          *,
-          customer_group_members(
-            customer_groups(*)
-          )
-        `)
-        .eq("establishment_id", profile.establishment_id)
-        .order("name");
+      const { data: customersData } = await fetchAll(() =>
+        supabase
+          .from("customers")
+          .select(`
+            *,
+            customer_group_members(
+              customer_groups(*)
+            )
+          `)
+          .eq("establishment_id", profile.establishment_id)
+          .order("name"),
+      );
 
       // Load all groups
       const { data: groupsData } = await supabase
@@ -90,10 +93,12 @@ const Customers = () => {
 
       // OTIMIZAÇÃO: Buscar estatísticas de pedidos de uma vez (evita N+1)
       // Buscar todos os pedidos do estabelecimento uma vez
-      const { data: allOrders } = await supabase
-        .from("orders")
-        .select("id, customer_id, customer_name, customer_phone, created_at")
-        .eq("establishment_id", profile.establishment_id);
+      const { data: allOrders } = await fetchAll(() =>
+        supabase
+          .from("orders")
+          .select("id, customer_id, customer_name, customer_phone, created_at")
+          .eq("establishment_id", profile.establishment_id),
+      );
 
       // Criar mapas para busca rápida
       const ordersByCustomerId = new Map<string, any[]>();

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAll } from "@/lib/fetchAll";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -250,17 +251,21 @@ const Assistant = () => {
         .gte('created_at', todayStart.toISOString())
         .lte('created_at', now.toISOString());
 
-      const { data: weekOrders } = await supabase
-        .from('orders')
-        .select('id, total_amount, created_at, status')
-        .eq('establishment_id', establishmentId)
-        .gte('created_at', new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString());
+      const { data: weekOrders } = await fetchAll(() =>
+        supabase
+          .from('orders')
+          .select('id, total_amount, created_at, status')
+          .eq('establishment_id', establishmentId)
+          .gte('created_at', new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString()),
+      );
 
-      const { data: monthOrders } = await supabase
-        .from('orders')
-        .select('id, total_amount, created_at, status')
-        .eq('establishment_id', establishmentId)
-        .gte('created_at', new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString());
+      const { data: monthOrders } = await fetchAll(() =>
+        supabase
+          .from('orders')
+          .select('id, total_amount, created_at, status')
+          .eq('establishment_id', establishmentId)
+          .gte('created_at', new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString()),
+      );
 
       const todayOrdersArray = todayOrders || [];
       const weekOrdersArray = weekOrders || [];

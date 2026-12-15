@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAll } from "@/lib/fetchAll";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -231,14 +232,16 @@ const AccountsPayableReceivable = () => {
       const currentMonthStart = startOfMonth(now);
       currentMonthStart.setHours(0, 0, 0, 0); // Start of day
 
-      const { data: orders, error: ordersError } = await supabase
-        .from("orders")
-        .select("id, total_amount, payment_method, created_at")
-        .eq("establishment_id", profile.establishment_id)
-        .eq("status", "completed")
-        .gte("created_at", currentMonthStart.toISOString())
-        .lte("created_at", now.toISOString())
-        .order("created_at", { ascending: false });
+      const { data: orders, error: ordersError } = await fetchAll(() =>
+        supabase
+          .from("orders")
+          .select("id, total_amount, payment_method, created_at")
+          .eq("establishment_id", profile.establishment_id)
+          .eq("status", "completed")
+          .gte("created_at", currentMonthStart.toISOString())
+          .lte("created_at", now.toISOString())
+          .order("created_at", { ascending: false }),
+      );
 
       if (ordersError) {
         throw ordersError;

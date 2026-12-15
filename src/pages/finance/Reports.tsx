@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAll } from "@/lib/fetchAll";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -252,13 +253,15 @@ const Reports = () => {
       const endDate = endOfMonth(selectedDate);
 
       // Get orders in the current month
-      const { data: orders, error: ordersError } = await supabase
-        .from("orders")
-        .select("id")
-        .eq("establishment_id", profile.establishment_id)
-        .eq("status", "completed")
-        .gte("created_at", startDate.toISOString())
-        .lte("created_at", endDate.toISOString());
+      const { data: orders, error: ordersError } = await fetchAll(() =>
+        supabase
+          .from("orders")
+          .select("id")
+          .eq("establishment_id", profile.establishment_id)
+          .eq("status", "completed")
+          .gte("created_at", startDate.toISOString())
+          .lte("created_at", endDate.toISOString()),
+      );
 
       if (ordersError) {
         throw ordersError;
@@ -280,10 +283,12 @@ const Reports = () => {
 
         // Processar cada lote
         for (const batch of batches) {
-          const { data: items, error: itemsError } = await supabase
-            .from("order_items")
-            .select("id, product_id, quantity, unit_price, total_price")
-            .in("order_id", batch);
+          const { data: items, error: itemsError } = await fetchAll(() =>
+            supabase
+              .from("order_items")
+              .select("id, product_id, quantity, unit_price, total_price")
+              .in("order_id", batch),
+          );
 
           if (itemsError) {
             throw itemsError;

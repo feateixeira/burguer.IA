@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import QRCode from "qrcode";
 import wweb from "whatsapp-web.js";
+import { closeStuckBrowsers } from "./browser.js";
 import { SendError } from "./errors.js";
 import { normalizeBrPhone } from "./phone.js";
 
@@ -31,6 +32,7 @@ export class WhatsApp {
   client = null;
   restartTimer = null;
   qrTimer = null;
+  stopped = false;
 
   constructor({ dataDir, browserPath, log = console }) {
     this.dataDir = dataDir;
@@ -38,19 +40,24 @@ export class WhatsApp {
     this.log = log;
   }
 
-  start() {
+  async start() {
     clearTimeout(this.restartTimer);
     this.stopQr();
     this.state = "starting";
     this.qr = null;
     this.account = null;
 
+    const dataPath = join(this.dataDir, ".wwebjs_auth");
+    const closed = await closeStuckBrowsers(join(dataPath, "session"));
+    if (closed) this.log.warn(`Fechei um navegador que tinha ficado preso (${closed} processos)`);
+    if (this.stopped) return;
+
     const client = new Client({
-      authStrategy: new LocalAuth({ dataPath: join(this.dataDir, ".wwebjs_auth") }),
+      authStrategy: new LocalAuth({ dataPath }),
       puppeteer: {
         headless: true,
         executablePath: this.browserPath || undefined,
-        args: ["--no-sandbox", "--disable-gpu", "--no-first-run"],
+        args: ["--no-sandbox", "--disable-gpu", "--no-first-run", "--do-not-de-elevate"],
       },
     });
     this.client = client;
@@ -159,6 +166,7 @@ export class WhatsApp {
   }
 
   async stop() {
+    this.stopped = true;
     clearTimeout(this.restartTimer);
     this.stopQr();
     await this.client?.destroy().catch(() => {});

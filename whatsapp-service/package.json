@@ -1,6 +1,6 @@
 {
   "name": "burguer-ia-whatsapp",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "private": true,
   "description": "Serviço local (PC da loja) que envia mensagens de WhatsApp para o Burguer.IA",
   "type": "module",

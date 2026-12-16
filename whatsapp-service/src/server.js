@@ -2,7 +2,7 @@ import http from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { SendError } from "./errors.js";
 
-export const VERSION = "2.0.1";
+export const VERSION = "2.0.2";
 const MAX_BODY = 16 * 1024;
 const SEND_LIMIT_PER_MIN = 30;
 

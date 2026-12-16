@@ -6,6 +6,19 @@ import { normalizeBrPhone } from "./phone.js";
 
 const { Client, LocalAuth } = wweb;
 
+const QR_POLL_MS = 1_500;
+const QR_FALLBACK_MS = 15_000;
+
+/**
+ * QR que a página do WhatsApp está mostrando. É o único que o celular aceita:
+ * o que a whatsapp-web.js monta no evento "qr" ficou no formato antigo
+ * (https://github.com/wwebjs/whatsapp-web.js/issues/202000).
+ */
+function readPaintedQr() {
+  const holder = document.querySelector("[data-ref]");
+  return holder?.querySelector("canvas") ? holder.getAttribute("data-ref") : null;
+}
+
 /**
  * Uma sessão de WhatsApp (um número por PC).
  * state: starting | qr | ready | disconnected | error
@@ -17,6 +30,7 @@ export class WhatsApp {
   lastError = null;
   client = null;
   restartTimer = null;
+  qrTimer = null;
 
   constructor({ dataDir, browserPath, log = console }) {
     this.dataDir = dataDir;
@@ -26,6 +40,7 @@ export class WhatsApp {
 
   start() {
     clearTimeout(this.restartTimer);
+    this.stopQr();
     this.state = "starting";
     this.qr = null;
     this.account = null;
@@ -40,13 +55,16 @@ export class WhatsApp {
     });
     this.client = client;
 
-    client.on("qr", async (qr) => {
-      this.state = "qr";
-      this.qr = await QRCode.toDataURL(qr, { margin: 1, width: 320 });
-      this.log.info("QR Code gerado: escaneie na tela WhatsApp do sistema");
+    client.on("qr", (libQr) => this.watchQr(client, libQr));
+
+    client.on("authenticated", () => {
+      this.stopQr();
+      this.state = "starting";
+      this.log.info("QR Code aceito pelo celular, abrindo as conversas");
     });
 
     client.on("ready", () => {
+      this.stopQr();
       this.state = "ready";
       this.qr = null;
       this.lastError = null;
@@ -62,6 +80,7 @@ export class WhatsApp {
 
     client.on("disconnected", (reason) => {
       this.log.warn(`Desconectado: ${reason}`);
+      this.stopQr();
       this.state = "disconnected";
       this.account = null;
       this.restart(5_000);
@@ -73,6 +92,36 @@ export class WhatsApp {
       this.log.error(`Erro ao iniciar o WhatsApp: ${this.lastError}`);
       this.restart(30_000);
     });
+  }
+
+  /** Mantém this.qr igual ao QR da página (o WhatsApp troca o código a cada ~20 s). */
+  watchQr(client, libQr) {
+    this.lastLibQr = libQr;
+    if (this.qrTimer) return;
+    const startedAt = Date.now();
+    let shown = null;
+    const tick = async () => {
+      const painted = await client.pupPage?.evaluate(readPaintedQr).catch(() => null);
+      if (this.qrTimer !== timer) return; // conectou ou reiniciou enquanto lia
+      const code = painted || (Date.now() - startedAt > QR_FALLBACK_MS && !shown?.startsWith("http") ? this.lastLibQr : shown);
+      if (!code || code === shown) return;
+      const image = await QRCode.toDataURL(code, { margin: 1, width: 320 });
+      if (this.qrTimer !== timer) return;
+      if (!shown) this.log.info("QR Code gerado: escaneie na tela WhatsApp do sistema");
+      if (!painted) this.log.warn("QR Code da página não encontrado; usando o da biblioteca");
+      shown = code;
+      this.qr = image;
+      this.state = "qr";
+    };
+    const timer = setInterval(tick, QR_POLL_MS);
+    this.qrTimer = timer;
+    tick();
+  }
+
+  stopQr() {
+    clearInterval(this.qrTimer);
+    this.qrTimer = null;
+    this.qr = null;
   }
 
   restart(delayMs) {
@@ -111,6 +160,7 @@ export class WhatsApp {
 
   async stop() {
     clearTimeout(this.restartTimer);
+    this.stopQr();
     await this.client?.destroy().catch(() => {});
   }
 }

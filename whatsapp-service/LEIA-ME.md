@@ -18,6 +18,10 @@ Pronto. O serviço abre sozinho, escondido, sempre que o Windows liga,
 e reabre se fechar. A bolinha ao lado de **WhatsApp** no menu mostra o status:
 🟢 conectado · 🟡 aguardando QR · 🔴 fechado ou desconectado.
 
+## Atualizar
+
+Copie os arquivos novos por cima da pasta e rode `instalar.ps1` de novo. A chave e a conexão são mantidas.
+
 ## Dia a dia
 
 - Para ver a chave ou o QR de novo, abra http://localhost:3210 neste PC.

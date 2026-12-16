@@ -33,17 +33,30 @@ if (-not ($browsers | Where-Object { Test-Path $_ })) {
     Read-Host "Enter para sair"; exit 1
 }
 
-# 3. Dependências
+# 3. Atualização: fecha a versão anterior antes de trocar os arquivos
+Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+# Para o que estiver aberto: primeiro o laço que reabre, depois o serviço e o navegador dele
+Get-CimInstance Win32_Process -Filter "Name='wscript.exe'" |
+  Where-Object { $_.CommandLine -like "*iniciar-oculto.vbs*" } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
+  Where-Object { $_.CommandLine -like "*src\index.js*" } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" |
+  Where-Object { $_.CommandLine -like "*.wwebjs_auth*" } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
+# 4. Dependências
 Write-Host "Instalando dependências (pode levar 1-2 minutos)..."
 $env:PUPPETEER_SKIP_DOWNLOAD = "1"
 npm install --omit=dev --no-audit --no-fund
 if ($LASTEXITCODE -ne 0) { throw "npm install falhou" }
 
-# 4. Configuração (cria config.json com uma chave nova, se ainda não existir)
+# 5. Configuração (cria config.json com uma chave nova, se ainda não existir)
 node --input-type=module -e "import('./src/config.js').then(m => m.loadConfig(process.cwd()))"
 $cfg = Get-Content (Join-Path $dir "config.json") -Raw | ConvertFrom-Json
 
-# 5. Abrir junto com o Windows (tarefa agendada no logon, sem janela, reinicia se cair)
+# 6. Abrir junto com o Windows (tarefa agendada no logon, sem janela, reinicia se cair)
 $vbs = Join-Path $dir "iniciar-oculto.vbs"
 $action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$vbs`"" -WorkingDirectory $dir
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"

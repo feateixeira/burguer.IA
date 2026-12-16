@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Clock, Plus, Trash2, Save, AlertCircle } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
-import { getDayName, type BusinessInterval } from "@/utils/businessHours";
+import { getDayName, localDate, type BusinessInterval } from "@/utils/businessHours";
+import { ClosedNoticeCard } from "@/features/orders/closed-notice/ClosedNoticeCard";
 import {
   Dialog,
   DialogContent,
@@ -59,6 +61,7 @@ export function BusinessHoursConfig({
   allowOrdersWhenClosed = false,
   showScheduleOnMenu = true,
 }: BusinessHoursConfigProps) {
+  const qc = useQueryClient();
   const [tz, setTz] = useState(timezone);
   const [allowOrders, setAllowOrders] = useState(allowOrdersWhenClosed);
   const [showSchedule, setShowSchedule] = useState(showScheduleOnMenu);
@@ -113,7 +116,7 @@ export function BusinessHoursConfig({
         .from("establishment_hours_overrides")
         .select("*")
         .eq("estab_id", establishmentId)
-        .gte("date", today.toISOString().split("T")[0])
+        .gte("date", localDate(today, timezone))
         .lte("date", futureDate.toISOString().split("T")[0])
         .order("date");
 
@@ -224,6 +227,7 @@ export function BusinessHoursConfig({
       }
 
       toast.success("Horários salvos com sucesso!");
+      qc.invalidateQueries({ queryKey: ["closed-notice"] });
       await loadData();
     } catch (error: any) {
       console.error("Error saving business hours:", error);
@@ -261,6 +265,7 @@ export function BusinessHoursConfig({
       }
 
       toast.success("Exceção salva com sucesso!");
+      qc.invalidateQueries({ queryKey: ["closed-notice"] });
       setShowOverrideDialog(false);
       setEditingOverride(null);
       await loadData();
@@ -280,6 +285,7 @@ export function BusinessHoursConfig({
       if (error) throw error;
 
       toast.success("Exceção removida!");
+      qc.invalidateQueries({ queryKey: ["closed-notice"] });
       await loadData();
     } catch (error: any) {
       console.error("Error deleting override:", error);
@@ -361,6 +367,8 @@ export function BusinessHoursConfig({
           </div>
         </CardContent>
       </Card>
+
+      <ClosedNoticeCard establishmentId={establishmentId} />
 
       {/* Horários Semanais */}
       <Card>
@@ -475,7 +483,7 @@ export function BusinessHoursConfig({
                   onClick={() => {
                     setEditingOverride({
                       estab_id: establishmentId,
-                      date: new Date().toISOString().split("T")[0],
+                      date: localDate(new Date(), tz),
                       is_closed: false,
                       intervals: null,
                       note: null,
@@ -520,7 +528,7 @@ export function BusinessHoursConfig({
                 >
                   <div className="flex-1">
                     <div className="font-medium">
-                      {new Date(override.date).toLocaleDateString("pt-BR")}
+                      {override.date.split("-").reverse().join("/")}
                     </div>
                     {override.is_closed ? (
                       <span className="text-sm text-destructive">Fechado o dia todo</span>

@@ -132,11 +132,11 @@ export async function sendOrderMessage({ establishmentId, order, kind, body }: S
 
 /** Envia um tipo padrão usando o texto salvo da loja. */
 export async function sendTemplateMessage(
-  input: Omit<SendOrderMessageInput, "body"> & { templates: Templates | undefined; establishment: MessageEstablishment | null },
+  input: Omit<SendOrderMessageInput, "body"> & { templates: Templates | undefined; establishment: MessageEstablishment | null; opening?: string },
 ) {
   if (input.kind === "personalizada") throw new Error("Use sendOrderMessage para mensagem livre.");
   const template = input.templates?.[input.kind] ?? DEFAULT_TEMPLATES[input.kind];
-  return sendOrderMessage({ ...input, body: renderTemplate(template, input.order, input.establishment) });
+  return sendOrderMessage({ ...input, body: renderTemplate(template, input.order, input.establishment, input.opening) });
 }
 
 export function useInvalidateOrderMessages() {

@@ -246,8 +246,15 @@ const Settings = () => {
       if (profileError) throw profileError;
 
       // Update establishment data
+      // Relê antes de gravar: outras telas (aviso fora do horário, site) também salvam em settings
+      const { data: fresh, error: freshError } = await supabase
+        .from("establishments")
+        .select("settings")
+        .eq("id", establishment!.id)
+        .single();
+      if (freshError) throw freshError;
       const settings = {
-        ...establishment?.settings,
+        ...(fresh.settings as Record<string, unknown> | null),
         enable_notifications: formData.get("enable_notifications") === "on",
         tax_rate: parseFloat(formData.get("tax_rate") as string) || 0,
         delivery_fee: parseFloat(formData.get("delivery_fee") as string) || 0,

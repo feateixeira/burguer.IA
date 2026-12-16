@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrderNotifications } from "@/hooks/useOrderNotifications";
 import { useAutoAcceptOrders } from "@/hooks/useAutoAcceptOrders";
+import { ClosedNoticeRunner } from "@/features/orders/closed-notice/ClosedNoticeRunner";
 import { useCashSession } from "@/hooks/useCashSession";
 
 export function OrderNotificationProvider({ children }: { children: React.ReactNode }) {
@@ -65,5 +66,10 @@ export function OrderNotificationProvider({ children }: { children: React.ReactN
   useOrderNotifications(establishmentId);
   useAutoAcceptOrders(establishmentId, hasOpenSession);
 
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      {establishmentId && <ClosedNoticeRunner key={establishmentId} establishmentId={establishmentId} />}
+    </>
+  );
 }

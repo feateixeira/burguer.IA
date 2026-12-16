@@ -1,6 +1,9 @@
 /** Textos das mensagens de WhatsApp do pedido e as variáveis que eles aceitam. */
 
-export type MessageKind = "saiu_entrega" | "pronto_retirada" | "atraso" | "pix" | "personalizada";
+/** Avisos automáticos de pedido recebido com a loja fechada. */
+export type ClosedNoticeKind = "fora_horario" | "folga";
+
+export type MessageKind = "saiu_entrega" | "pronto_retirada" | "atraso" | "pix" | ClosedNoticeKind | "personalizada";
 
 export const MESSAGE_KINDS: { kind: Exclude<MessageKind, "personalizada">; label: string; hint: string }[] = [
   { kind: "saiu_entrega", label: "Saiu para entrega", hint: "Pedidos de entrega" },
@@ -9,11 +12,19 @@ export const MESSAGE_KINDS: { kind: Exclude<MessageKind, "personalizada">; label
   { kind: "pix", label: "Chave PIX", hint: "Quando há chave PIX cadastrada" },
 ];
 
+/** Editados em Configurações > Horários (não aparecem no botão do pedido). */
+export const CLOSED_NOTICE_KINDS: { kind: ClosedNoticeKind; label: string; hint: string }[] = [
+  { kind: "fora_horario", label: "Fora do horário", hint: "Dia de trabalho, antes de abrir ou depois de fechar" },
+  { kind: "folga", label: "Dia de folga", hint: "Dia desligado na semana ou fechado nas exceções" },
+];
+
 export const KIND_LABEL: Record<MessageKind, string> = {
   saiu_entrega: "Saiu para entrega",
   pronto_retirada: "Pronto para retirada",
   atraso: "Atraso",
   pix: "Chave PIX",
+  fora_horario: "Fora do horário",
+  folga: "Dia de folga",
   personalizada: "Mensagem",
 };
 
@@ -33,6 +44,12 @@ Recebemos seu pedido #{pedido} com pagamento em PIX.
 Total: {total}
 
 Por favor, envie o comprovante aqui neste chat para confirmarmos seu pedido. Obrigado!`,
+  fora_horario: `Olá, {nome}! Recebemos seu pedido #{pedido}, mas a {loja} está fechada neste momento. 🕒
+
+Voltamos a atender {abertura}. Se quiser mudar ou cancelar algo, é só responder por aqui. Obrigado!`,
+  folga: `Olá, {nome}! Recebemos seu pedido #{pedido}, mas hoje é dia de folga da nossa equipe. 😊
+
+A {loja} volta a atender {abertura}. Se quiser mudar ou cancelar algo, é só responder por aqui. Obrigado!`,
 };
 
 export const TEMPLATE_VARIABLES: { key: string; label: string }[] = [
@@ -42,6 +59,8 @@ export const TEMPLATE_VARIABLES: { key: string; label: string }[] = [
   { key: "{total}", label: "Total do pedido" },
   { key: "{pix}", label: "Chave PIX da loja" },
 ];
+
+export const OPENING_VARIABLE = { key: "{abertura}", label: "Quando a loja abre (ex.: amanhã às 18:00)" };
 
 export interface MessageOrder {
   order_number: string;
@@ -69,7 +88,12 @@ export function firstName(name: string | null | undefined): string {
   return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
 }
 
-export function renderTemplate(body: string, order: MessageOrder, est: MessageEstablishment | null | undefined): string {
+export function renderTemplate(
+  body: string,
+  order: MessageOrder,
+  est: MessageEstablishment | null | undefined,
+  opening = "em breve",
+): string {
   const total = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(order.total_amount || 0);
   const vars: Record<string, string> = {
     "{nome}": firstName(order.customer_name),
@@ -77,8 +101,9 @@ export function renderTemplate(body: string, order: MessageOrder, est: MessageEs
     "{loja}": (est?.name || "").trim() || "nossa loja",
     "{total}": total,
     "{pix}": pixKeyOf(est),
+    "{abertura}": opening,
   };
-  return body.replace(/\{(nome|pedido|loja|total|pix)\}/g, (m) => vars[m] ?? m).trim();
+  return body.replace(/\{(nome|pedido|loja|total|pix|abertura)\}/g, (m) => vars[m] ?? m).trim();
 }
 
 export function isDeliveryOrderType(order: MessageOrder): boolean {

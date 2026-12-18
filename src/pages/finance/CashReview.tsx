@@ -216,7 +216,8 @@ const CashReview = () => {
   };
 
   const calculateDifference = (session: PendingCashSession, method: 'cash' | 'pix' | 'card' | 'total') => {
-    if (!session.expected_cash || !session.counted_cash) return null;
+    // Sem contagem registrada não há diferença a mostrar (zero é um valor válido)
+    if (session.counted_cash == null && session.counted_pix == null && session.counted_debit == null) return null;
 
     switch (method) {
       case 'cash':

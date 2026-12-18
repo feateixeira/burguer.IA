@@ -1064,7 +1064,7 @@ const CashRefactored = () => {
                 <h4 className="font-semibold text-sm">Contagem do Operador</h4>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <Label htmlFor="countedCash">Dinheiro Contado (R$)</Label>
+                    <Label htmlFor="countedCash">Dinheiro na gaveta (R$)</Label>
                     <Input
                       id="countedCash"
                       type="text"
@@ -1072,6 +1072,7 @@ const CashRefactored = () => {
                       onChange={(e) => setCountedCash(currencyMask(e.target.value))}
                       placeholder="0,00"
                     />
+                    <p className="mt-1 text-xs text-muted-foreground">Tudo o que está na gaveta, com o troco inicial.</p>
                   </div>
                   <div>
                     <Label htmlFor="countedPix">PIX Contado (R$)</Label>

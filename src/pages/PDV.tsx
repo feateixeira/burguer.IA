@@ -42,7 +42,7 @@ import { CartItems } from "@/features/pdv/CartItems";
 import { CartTotals } from "@/features/pdv/CartTotals";
 import { AppShell } from "@/components/layout/AppShell";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatCurrency } from "@/utils/currency";
+import { formatCurrency, parseCurrency } from "@/utils/currency";
 
 const PDV = () => {
   const navigate = useNavigate();
@@ -1453,8 +1453,8 @@ const PDV = () => {
         toast.error("Selecione a segunda forma de pagamento");
         return;
       }
-      const amount1 = parseFloat(String(paymentAmount1).replace(",", ".")) || 0;
-      const amount2 = parseFloat(String(paymentAmount2).replace(",", ".")) || 0;
+      const amount1 = parseCurrency(paymentAmount1);
+      const amount2 = parseCurrency(paymentAmount2);
       const sum = amount1 + amount2;
       const diff = Math.abs(sum - finalTotal);
       if (diff > 0.01) {
@@ -1541,8 +1541,8 @@ const PDV = () => {
           free_delivery_promotion_id: freeDeliveryPromotionId || null
         };
         if (useSplitPayment) {
-          const amount1 = parseFloat(String(paymentAmount1).replace(",", ".")) || 0;
-          const amount2 = parseFloat(String(paymentAmount2).replace(",", ".")) || 0;
+          const amount1 = parseCurrency(paymentAmount1);
+          const amount2 = parseCurrency(paymentAmount2);
           updatePayload.payment_method_2 = paymentMethodForInsert(paymentMethod2);
           updatePayload.payment_amount_1 = amount1;
           updatePayload.payment_amount_2 = amount2;
@@ -1601,8 +1601,8 @@ const PDV = () => {
           free_delivery_promotion_id: freeDeliveryPromotionId || null
         };
         if (useSplitPayment) {
-          const amount1 = parseFloat(String(paymentAmount1).replace(",", ".")) || 0;
-          const amount2 = parseFloat(String(paymentAmount2).replace(",", ".")) || 0;
+          const amount1 = parseCurrency(paymentAmount1);
+          const amount2 = parseCurrency(paymentAmount2);
           insertPayload.payment_method_2 = paymentMethodForInsert(paymentMethod2);
           insertPayload.payment_amount_1 = amount1;
           insertPayload.payment_amount_2 = amount2;
@@ -1804,8 +1804,8 @@ const PDV = () => {
         establishmentPhone: establishmentInfo.phone,
         paymentMethod: paymentMethod,
         paymentMethod2: useSplitPayment ? paymentMethod2 : undefined,
-        paymentAmount1: useSplitPayment ? (parseFloat(String(paymentAmount1).replace(",", ".")) || 0) : undefined,
-        paymentAmount2: useSplitPayment ? (parseFloat(String(paymentAmount2).replace(",", ".")) || 0) : undefined,
+        paymentAmount1: useSplitPayment ? (parseCurrency(paymentAmount1)) : undefined,
+        paymentAmount2: useSplitPayment ? (parseCurrency(paymentAmount2)) : undefined,
         orderType: includeDelivery ? "delivery" : "balcao",
         cashGiven: !useSplitPayment && paymentMethod === 'dinheiro' ? cashGiven : undefined,
         cashChange: !useSplitPayment && paymentMethod === 'dinheiro' ? Math.max(0, Number(cashGiven) - Number(finalTotal)) : undefined,

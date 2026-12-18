@@ -1,4 +1,4 @@
-import { formatCurrency } from "@/utils/currency";
+import { formatCurrency, parseCurrency } from "@/utils/currency";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -86,7 +86,7 @@ export function PaymentOptions({ selectedCustomer, paymentMethod, setPaymentMeth
                 onChange={(e) => {
                   setPaymentAmount1(e.target.value);
                   const total = selectedCustomer && selectedCustomer.groups.length > 0 ? calculateDiscountedTotal() : calculateTotal();
-                  const v1 = parseFloat(e.target.value.replace(",", ".")) || 0;
+                  const v1 = parseCurrency(e.target.value);
                   if (v1 > 0 && v1 < total) setPaymentAmount2((total - v1).toFixed(2));
                 }}
               />
@@ -116,7 +116,7 @@ export function PaymentOptions({ selectedCustomer, paymentMethod, setPaymentMeth
                 onChange={(e) => {
                   setPaymentAmount2(e.target.value);
                   const total = selectedCustomer && selectedCustomer.groups.length > 0 ? calculateDiscountedTotal() : calculateTotal();
-                  const v2 = parseFloat(e.target.value.replace(",", ".")) || 0;
+                  const v2 = parseCurrency(e.target.value);
                   if (v2 > 0 && v2 < total) setPaymentAmount1((total - v2).toFixed(2));
                 }}
               />
@@ -124,8 +124,8 @@ export function PaymentOptions({ selectedCustomer, paymentMethod, setPaymentMeth
           </div>
           {paymentAmount1 && paymentAmount2 && (() => {
             const total = selectedCustomer && selectedCustomer.groups.length > 0 ? calculateDiscountedTotal() : calculateTotal();
-            const v1 = parseFloat(String(paymentAmount1).replace(",", ".")) || 0;
-            const v2 = parseFloat(String(paymentAmount2).replace(",", ".")) || 0;
+            const v1 = parseCurrency(paymentAmount1);
+            const v2 = parseCurrency(paymentAmount2);
             const diff = Math.abs(v1 + v2 - total);
             return diff > 0.01 ? (
               <p className="text-sm text-destructive">Soma deve ser {formatCurrency(total)}</p>

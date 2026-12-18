@@ -56,6 +56,7 @@ export interface CashClosingReportData {
 
 interface SessionOrderRow {
   id: string;
+  cash_session_id?: string | null;
   order_number: string | number;
   total_amount: number;
   payment_method: string | null;
@@ -189,17 +190,20 @@ function expandOrderPaymentLines(order: SessionOrderRow): Array<{
     order.payment_amount_2 != null;
 
   if (hasSplit) {
+    // Igual ao banco: a 2ª forma fica com o valor informado e a 1ª com o restante do total
+    const total = orderAmount(order);
+    const second = Math.min(Math.max(Number(order.payment_amount_2) || 0, 0), Number(order.total_amount) || 0);
     return [
       {
         methodKey: normalizePaymentMethodKey(order.payment_method),
-        amount: Number(order.payment_amount_1) || 0,
+        amount: Math.round((total - second) * 100) / 100,
         sortAt,
         time,
         orderNumber,
       },
       {
         methodKey: normalizePaymentMethodKey(order.payment_method_2),
-        amount: Number(order.payment_amount_2) || 0,
+        amount: second,
         sortAt: sortAt + 1,
         time,
         orderNumber: `${orderNumber} (2)`,
@@ -237,49 +241,35 @@ export async function fetchCashClosingReportData(params: {
   } = params;
 
   const isNaBrasa = isNaBrasaEstablishment(establishmentName);
+  const { sessionId } = params;
   const openedIso = new Date(sessionOpenedAt).toISOString();
 
-  const { data: orders, error } = await supabase
-    .from("orders")
-    .select(
-      `
-      id,
-      order_number,
-      total_amount,
-      payment_method,
-      payment_method_2,
-      payment_amount_1,
-      payment_amount_2,
-      status,
-      payment_status,
-      created_at,
-      updated_at,
-      credit_received_at,
-      is_credit_sale,
-      credit_total_with_interest,
-      source_domain,
-      channel,
-      origin,
-      accepted_and_printed_at,
-      delivery_boy_id,
-      order_type,
-      delivery_type,
-      delivery_fee
-    `
-    )
-    .eq("establishment_id", establishmentId)
-    .neq("status", "cancelled")
-    .or(
-      `created_at.gte.${openedIso},updated_at.gte.${openedIso},credit_received_at.gte.${openedIso}`
-    )
-    .order("created_at", { ascending: true });
+  const ORDER_COLUMNS = `id, order_number, total_amount, payment_method, payment_method_2, payment_amount_1, payment_amount_2, status, payment_status, created_at, updated_at, credit_received_at, is_credit_sale, credit_total_with_interest, source_domain, channel, origin, accepted_and_printed_at, delivery_boy_id, order_type, delivery_type, delivery_fee`;
+  const sessionWindow = `created_at.gte.${openedIso},updated_at.gte.${openedIso},credit_received_at.gte.${openedIso}`;
+  const query = (linkedColumn: boolean) =>
+    (supabase as any)
+      .from("orders")
+      .select(linkedColumn ? `cash_session_id, ${ORDER_COLUMNS}` : ORDER_COLUMNS)
+      .eq("establishment_id", establishmentId)
+      .neq("status", "cancelled")
+      .or(linkedColumn ? `cash_session_id.eq.${sessionId},${sessionWindow}` : sessionWindow)
+      .order("created_at", { ascending: true });
 
+  // Sem a coluna cash_session_id (SQL do fechamento ainda não rodado), usa só a janela de horário
+  let { data: orders, error } = await query(true);
+  if (error) ({ data: orders, error } = await query(false));
   if (error) throw error;
 
   const rows = (orders || []) as SessionOrderRow[];
 
+  // Pedidos ligados ao caixa (cash_session_id): cada pedido conta em um caixa só.
+  // Os de antes da coluna existir caem na regra antiga, pela janela de horário.
+  const linked = rows.some((o) => o.cash_session_id !== undefined);
   const cashOrders = rows.filter((o) =>
-    matchesCashSessionForReport(o, sessionOpenedAt, sessionClosedAt, isNaBrasa)
+    linked
+      ? o.cash_session_id === sessionId &&
+        matchesCashSessionForReport(o, "1970-01-01T00:00:00Z", null, isNaBrasa)
+      : matchesCashSessionForReport(o, sessionOpenedAt, sessionClosedAt, isNaBrasa)
   );
 
   const groupMap = new Map<string, CashReportPaymentGroup>();

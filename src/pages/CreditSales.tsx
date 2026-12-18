@@ -15,8 +15,10 @@ import {
   CheckCircle,
   Clock,
   Phone,
-  HandCoins
+  HandCoins,
+  Plus
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { CreditPaymentModal } from '@/components/CreditPaymentModal';
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -37,6 +39,7 @@ interface CreditOrder {
 }
 
 const CreditSales = () => {
+  const navigate = useNavigate();
   const [orders, setOrders] = useState<CreditOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -166,7 +169,18 @@ const CreditSales = () => {
 
   return (
     <AppShell className="space-y-6">
-          <PageHeader title="Vendas fiado" description="Pedidos vendidos a prazo e seus recebimentos" icon={HandCoins} className="mb-0" />
+          <PageHeader
+            title="Vendas fiado"
+            description="Pedidos vendidos a prazo e seus recebimentos"
+            icon={HandCoins}
+            className="mb-0"
+            actions={
+              <Button onClick={() => navigate("/pdv?fiado=1")} className="gap-2">
+                <Plus className="h-4 w-4" />
+                Nova venda fiado
+              </Button>
+            }
+          />
 
           <Card>
             <CardHeader>

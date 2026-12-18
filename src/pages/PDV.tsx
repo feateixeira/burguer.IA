@@ -42,6 +42,8 @@ import { CartItems } from "@/features/pdv/CartItems";
 import { CartTotals } from "@/features/pdv/CartTotals";
 import { AppShell } from "@/components/layout/AppShell";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { HandCoins } from "lucide-react";
 import { formatCurrency, parseCurrency } from "@/utils/currency";
 
 const PDV = () => {
@@ -153,6 +155,13 @@ const PDV = () => {
       window.removeEventListener("keydown", handleKeyPress);
     };
   }, []);
+
+  // Vindo de "Nova venda fiado" (página Vendas fiado): lembra como fazer
+  useEffect(() => {
+    if (searchParams.get("fiado") === "1") {
+      toast.info("Venda fiado: adicione os produtos e clique em \"Vender fiado\" (ou F10).", { duration: 8000 });
+    }
+  }, [searchParams]);
 
   // Detectar parâmetro editOrder na URL e carregar pedido
   useEffect(() => {
@@ -2521,6 +2530,20 @@ const PDV = () => {
                     calculateTotal={calculateTotal}
                     handleCheckout={handleCheckout}
                   />
+
+                  {!editingOrderId && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-11 w-full gap-2"
+                      onClick={() => setShowCreditSaleModal(true)}
+                      title="Atalho: F10"
+                    >
+                      <HandCoins className="h-4 w-4" />
+                      Vender fiado
+                      <kbd className="ml-1 rounded border bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">F10</kbd>
+                    </Button>
+                  )}
                 </div>
               )}
             </section>

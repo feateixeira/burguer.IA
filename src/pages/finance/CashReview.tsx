@@ -136,6 +136,23 @@ const CashReview = () => {
 
       if (error) throw error;
 
+      // O esperado gravado é do momento do fechamento; recalcula com as regras atuais
+      // (pagamento dividido, sangria, pedido em um caixa só). Ao validar, este valor é o gravado.
+      if (sessionsData?.length) {
+        await Promise.all(
+          sessionsData.map(async (s: any) => {
+            const { data: t } = await (supabase as any).rpc("compute_cash_session_totals", { p_session_id: s.id });
+            const row = Array.isArray(t) ? t[0] : null;
+            if (!row) return;
+            s.expected_cash = Number(row.expected_cash) || 0;
+            s.expected_pix = Number(row.expected_pix) || 0;
+            s.expected_debit = Number(row.expected_debit) || 0;
+            s.expected_credit = Number(row.expected_credit) || 0;
+            s.expected_total = Number(row.expected_total) || 0;
+          }),
+        );
+      }
+
       // Buscar nomes dos usuários que fecharam
       if (sessionsData && sessionsData.length > 0) {
         const userIds = Array.from(new Set(sessionsData.map((s: any) => s.closed_by).filter(Boolean)));

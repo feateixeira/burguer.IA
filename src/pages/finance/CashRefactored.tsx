@@ -522,12 +522,6 @@ const CashRefactored = () => {
         return;
       }
 
-      // Para atendentes, observação é sempre obrigatória
-      if (!closingNote || !closingNote.trim()) {
-        toast.error("Observação obrigatória para fechamento");
-        return;
-      }
-
       try {
         await closeSession(
           session.id, 
@@ -1098,18 +1092,14 @@ const CashRefactored = () => {
 
                 <div>
                   <Label htmlFor="closingNote">
-                    Observação <span className="text-destructive">*</span>
+                    Observação (opcional)
                   </Label>
                   <Textarea
                     id="closingNote"
                     value={closingNote}
                     onChange={(e) => setClosingNote(e.target.value)}
-                    placeholder="Informe observações sobre o fechamento do caixa (obrigatório)..."
-                    className={!closingNote.trim() ? "border-destructive" : ""}
+                    placeholder="Se precisar, explique alguma diferença ou ocorrência do caixa"
                   />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    A observação é obrigatória para fechamento por atendente
-                  </p>
                 </div>
               </div>
             )}
@@ -1147,7 +1137,6 @@ const CashRefactored = () => {
             </Button>
             <Button 
               onClick={handleCloseCash}
-              disabled={isAttendant && !closingNote.trim()}
             >
               {isAttendant ? "Fechar e Aguardar Conferência" : "Fechar Caixa"}
             </Button>

@@ -45,8 +45,6 @@ export interface SiteCatalog {
     delivery_fee?: number;
     free_delivery?: boolean;
     free_sauces?: number;
-    /** id da opção → molhos grátis, quando diferente de free_sauces (o site usa a mesma regra). */
-    free_sauces_by_option?: Record<string, number>;
     extra_sauce_price?: number;
     combo?: Record<string, { label?: string; price: number; drink_type: string }>;
   };
@@ -141,8 +139,7 @@ export function priceSiteOrder(
       }
 
       const sauces = Math.max(0, Math.floor(num(it.sauce_count)));
-      const free = num(s.free_sauces_by_option?.[option.id] ?? freeSauces, freeSauces);
-      unit += Math.max(0, sauces - free) * extraSaucePrice;
+      unit += Math.max(0, sauces - freeSauces) * extraSaucePrice;
 
       if (it.combo) {
         const combo = s.combo?.[it.combo.kind];

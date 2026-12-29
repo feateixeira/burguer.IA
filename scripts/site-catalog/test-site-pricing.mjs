@@ -84,6 +84,20 @@ test('hambúrguer com adicionais, 3 molhos e combo refri', () => {
   assert.equal(r.items[0].unit_price, 42);
 });
 
+test('molhos grátis por opção: só o Clássico Simples tem 1 grátis', () => {
+  const c = { ...catalog, settings: { ...catalog.settings, free_sauces_by_option: { 'cl-s': 1 } } };
+  const ok = (cat, option, sauces, price) => priceSiteOrder(
+    cat, [burger({ site_option_id: option, sauce_count: sauces, unit_price: price })], { subtotal: price }, 'pickup',
+  ).ok;
+  assert.equal(ok(c, 'cl-s', 1, 15), true);
+  assert.equal(ok(c, 'cl-s', 2, 17), true);
+  assert.equal(ok(c, 'cl-s', 3, 19), true);
+  assert.equal(ok(c, 'cl-s', 2, 15), false);
+  assert.equal(ok(c, 'cl-d', 2, 23), true); // Duplo segue com 2 grátis
+  assert.equal(ok(c, 'cl-d', 3, 25), true);
+  assert.equal(ok(catalog, 'cl-s', 2, 15), true); // regra desligada: como antes
+});
+
 test('recusa preço adulterado pelo navegador', () => {
   const r = priceSiteOrder(catalog, [burger({ unit_price: 1 })], { subtotal: 1, delivery_fee: 0 }, 'pickup');
   assert.equal(r.ok, false);
